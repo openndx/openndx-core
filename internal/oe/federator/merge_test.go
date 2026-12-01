@@ -17,7 +17,7 @@ import (
 // operation, the plan and the results, not on how the results were fetched.
 
 // results returns one successful result per fetch, keyed by schema ID.
-func results(p *plan, data map[string]map[string]interface{}) map[*fetch]fetchResult {
+func results(p *Plan, data map[string]map[string]interface{}) map[*fetch]fetchResult {
 	out := map[*fetch]fetchResult{}
 	for _, f := range p.fetches {
 		out[f] = fetchResult{response: graphql.Response{Data: data[f.schemaID]}}

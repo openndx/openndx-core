@@ -118,10 +118,10 @@ make check                                        # tidy, check license headers,
 
 The tests are in `cmd/oe`, for configuration loading, and in `internal/oe`. They need no database or running service: the clients are tested against local test servers.
 
-The federation tests in `internal/oe/federator` compare each result with a golden file in `internal/oe/federator/testdata/golden`. After an intended change in behavior, regenerate the files and review the diff:
+The golden tests in `internal/oe/query` answer queries end to end, against fake providers, PDP and Consent Engine, and compare each result with a golden file in `internal/oe/query/testdata/golden`. After an intended change in behavior, regenerate the files and review the diff:
 
 ```bash
-go test ./internal/oe/federator -run TestFederateQueryGolden -update
+go test ./internal/oe/query -run TestAnswerGolden -update
 ```
 
 The golden files are compared byte for byte, so the test needs LF line endings. `.gitattributes` checks out every text file with LF, including on Windows.
@@ -147,7 +147,7 @@ Any other problem with a query, such as a missing grant or a provider that is do
 
 ### Code layout
 
-The routes are registered in [main.go](main.go) and the config loader is [config.go](config.go). The rest is in [`internal/oe`](../../internal/oe): `federator` (query splitting and merging, and the `/public/graphql` handler; `federator/schema` loads the schema file), `auth`, `policy` and `consent` (clients), `provider`.
+The routes are registered in [main.go](main.go), which also composes the query service, and the config loader is [config.go](config.go). The rest is in [`internal/oe`](../../internal/oe): `query` (the `/public/graphql` handler, and the service that runs each query through the federator, the policy check and consent), `federator` (query planning, splitting and merging; `federator/schema` loads the schema file), `policy` and `consent` (the PDP and Consent Engine clients and the checks that call them), `auth`, `provider`.
 
 ## More docs
 

@@ -22,8 +22,8 @@ import (
 	"github.com/openndx/openndx-core/internal/authn"
 	"github.com/openndx/openndx-core/internal/logging"
 	"github.com/openndx/openndx-core/internal/oe/auth"
-	"github.com/openndx/openndx-core/internal/oe/federator"
 	"github.com/openndx/openndx-core/internal/oe/federator/schema"
+	"github.com/openndx/openndx-core/internal/oe/middleware"
 	"github.com/openndx/openndx-core/internal/oe/pkg/graphql"
 	"github.com/openndx/openndx-core/internal/oe/policy"
 	"github.com/openndx/openndx-core/internal/oe/provider"
@@ -366,19 +366,11 @@ func TestCommittedConfigsFederate(t *testing.T) {
 					p.Auth = nil
 				}
 
-				registry, err := provider.NewRegistry(cfg.Providers...)
-				require.NoError(t, err)
-				f, err := federator.New(federator.Deps{
-					Providers: federator.ProviderLookup(registry.Get),
-					Schemas:   schemas,
-					Policy:    policy.NewPdpClient(pdp.URL),
-				}, federator.Options{
-					OwnerIDArgName: cfg.ConsentEngine.OwnerIDArgName,
-					ArgMapping:     cfg.ArgMappings,
-				})
+				cfg.PDP.URL = pdp.URL
+				service, err := newQueryService(cfg, schemas, middleware.NewAuditor(nil, cfg.Audit.ActorType, cfg.Audit.ActorID))
 				require.NoError(t, err)
 
-				response := f.FederateQuery(context.Background(), tc.request, &auth.ConsumerAssertion{ApplicationID: "demo-client"})
+				response := service.Answer(context.Background(), &auth.ConsumerAssertion{ApplicationID: "demo-client"}, tc.request)
 				require.Empty(t, response.Errors)
 				require.Equal(t, tc.want, response.Data["personInfo"])
 				require.Len(t, calls, len(tc.providers))

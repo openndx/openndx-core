@@ -13,15 +13,17 @@ import (
 
 	"github.com/openndx/openndx-core/internal/oe/federator/operation"
 	"github.com/openndx/openndx-core/internal/oe/pkg/graphql"
-	"github.com/openndx/openndx-core/internal/oe/policy"
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/formatter"
 	"github.com/vektah/gqlparser/v2/parser"
 )
 
-// plan is the set of provider operations that answer a normalized consumer
-// operation, and how each consumer field maps back to them.
-type plan struct {
+// Plan is the set of provider operations that answer a normalized consumer
+// operation, and how each consumer field maps back to them. Prepare makes one
+// and Execute runs it.
+type Plan struct {
+	// op is the normalized consumer operation the plan answers.
+	op *operation.Operation
 	// fetches run in parallel: every fetch depends only on the consumer's arguments.
 	fetches []*fetch
 	// sources maps each consumer field that reads provider data directly (a leaf,
@@ -72,11 +74,11 @@ type elementScope struct {
 // attached only at its targetArgPath, with the value bound from the consumer
 // field that carries it or one of its ancestors. targetTypes holds the parsed
 // targetArgType of the mappings that set one.
-func buildPlan(op *operation.Operation, mappings []*graphql.ArgMapping, targetTypes map[*graphql.ArgMapping]*ast.Type) (*plan, error) {
+func buildPlan(op *operation.Operation, mappings []*graphql.ArgMapping, targetTypes map[*graphql.ArgMapping]*ast.Type) (*Plan, error) {
 	p := &planner{
 		targetTypes: targetTypes,
 		bindings:    op.BindArguments(mappings),
-		plan:        &plan{sources: map[*operation.Field]*fetch{}},
+		plan:        &Plan{op: op, sources: map[*operation.Field]*fetch{}},
 		byKey:       map[string]*fetch{},
 	}
 	if err := p.fields(op.Fields, nil); err != nil {
@@ -116,14 +118,27 @@ func parseType(s string) (*ast.Type, error) {
 	return nil, fmt.Errorf("%q is not a GraphQL type", s)
 }
 
-// requiredFields returns the provider fields the PDP must authorize: every leaf
-// the plan reads, once.
-func (p *plan) requiredFields() []policy.RequiredField {
-	seen := map[policy.RequiredField]bool{}
-	var fields []policy.RequiredField
+// ProviderField is a field of a provider schema: the schema's ID and the
+// field's dot-separated path in it.
+type ProviderField struct {
+	SchemaID  string
+	FieldName string
+}
+
+// Operation returns the normalized consumer operation p answers, with the
+// arguments of each of its fields.
+func (p *Plan) Operation() *operation.Operation {
+	return p.op
+}
+
+// RequiredFields returns the provider fields access control must allow before p
+// runs: every leaf the plan reads, once.
+func (p *Plan) RequiredFields() []ProviderField {
+	seen := map[ProviderField]bool{}
+	var fields []ProviderField
 	for _, f := range p.fetches {
 		for _, path := range f.fields {
-			field := policy.RequiredField{SchemaID: f.schemaID, FieldName: path}
+			field := ProviderField{SchemaID: f.schemaID, FieldName: path}
 			if !seen[field] {
 				seen[field] = true
 				fields = append(fields, field)
@@ -136,7 +151,7 @@ func (p *plan) requiredFields() []policy.RequiredField {
 type planner struct {
 	targetTypes map[*graphql.ArgMapping]*ast.Type
 	bindings    []operation.ArgumentBinding
-	plan        *plan
+	plan        *Plan
 	byKey       map[string]*fetch
 }
 

@@ -65,7 +65,7 @@ func compile(t *testing.T) *schema.CompiledSchema {
 	return compiled
 }
 
-// build parses and validates query, as FederateQuery does, then normalizes it.
+// build parses and validates query, as Federator.Prepare does, then normalizes it.
 func build(t *testing.T, query string, variables map[string]any) (*Operation, error) {
 	t.Helper()
 	compiled := compile(t)

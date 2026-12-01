@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/openndx/openndx-core/internal/audit"
+	"github.com/openndx/openndx-core/internal/monitoring"
 	"github.com/openndx/openndx-core/internal/oe/consent"
 	"github.com/openndx/openndx-core/internal/oe/federator"
 	"github.com/openndx/openndx-core/internal/oe/pkg/graphql"
@@ -40,17 +41,14 @@ func TestAuditor_RequestReceived(t *testing.T) {
 	sink := &audit.CaptureSink{}
 	auditor := NewAuditor(sink, "SERVICE", "orchestration-engine")
 
-	ctx := auditor.RequestReceived(context.Background(), "app-1", `query { person(nic: "FL-2954817360") { name } }`)
+	auditor.RequestReceived(monitoring.WithTraceID(context.Background(), "trace-1"), "app-1", `query { person(nic: "FL-2954817360") { name } }`)
 
 	event := onlyRecord(t, sink)
 	if event.EventType != "DATA_REQUEST" || event.ActorType != "APPLICATION" || event.ActorID != "app-1" {
 		t.Errorf("Expected DATA_REQUEST by APPLICATION/app-1, got %s by %s/%s", event.EventType, event.ActorType, event.ActorID)
 	}
-	if event.TraceID == "" {
-		t.Error("Expected a trace ID on the event")
-	}
-	if ctx == context.Background() {
-		t.Error("Expected the returned context to carry the generated trace ID")
+	if event.TraceID != "trace-1" {
+		t.Errorf("Expected the context's trace ID on the event, got %q", event.TraceID)
 	}
 	requestMetadata, _ := event.Metadata["requestMetadata"].(map[string]any)
 	if requestMetadata["applicationId"] != "app-1" {
@@ -58,6 +56,20 @@ func TestAuditor_RequestReceived(t *testing.T) {
 	}
 	if _, ok := requestMetadata["query"]; ok {
 		t.Error("The consumer query can identify a citizen and must not be recorded")
+	}
+}
+
+func TestAuditor_GeneratesMissingTraceID(t *testing.T) {
+	sink := &audit.CaptureSink{}
+	auditor := NewAuditor(sink, "SERVICE", "orchestration-engine")
+
+	auditor.RequestReceived(context.Background(), "app-1", "query { a }")
+	auditor.PolicyCheck(context.Background(), "app-1", &policy.PdpRequest{AppId: "app-1"}, &policy.PdpResponse{AppAuthorized: true}, nil)
+
+	for _, event := range sink.Records() {
+		if event.TraceID == "" {
+			t.Errorf("Expected a generated trace ID on the %s event", event.EventType)
+		}
 	}
 }
 

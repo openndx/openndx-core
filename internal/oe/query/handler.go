@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Lanka Software Foundation
 
-package federator
+package query
 
 import (
 	"context"
@@ -15,16 +15,16 @@ import (
 	"github.com/openndx/openndx-core/internal/oe/pkg/graphql"
 )
 
-// QueryFederator federates consumer GraphQL queries across providers.
-type QueryFederator interface {
-	FederateQuery(ctx context.Context, request graphql.Request, consumerInfo *auth.ConsumerAssertion) graphql.Response
+// Answerer answers consumer GraphQL queries. *Service is one.
+type Answerer interface {
+	Answer(ctx context.Context, consumer *auth.ConsumerAssertion, request graphql.Request) graphql.Response
 }
 
-// Handler serves POST /public/graphql: it federates the request body's query
-// for the consumer that authentication added to the request context, and
-// answers with the GraphQL response and HTTP 200. Register it behind
-// internal/authn's RequireAuthMiddleware.
-func Handler(f QueryFederator) http.Handler {
+// Handler serves POST /public/graphql: it answers the request body's query for
+// the consumer that authentication added to the request context, and answers
+// with the GraphQL response and HTTP 200. Register it behind internal/authn's
+// RequireAuthMiddleware.
+func Handler(a Answerer) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		consumerAssertion := auth.ConsumerFromContext(ctx)
@@ -46,7 +46,7 @@ func Handler(f QueryFederator) http.Handler {
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
-					slog.ErrorContext(ctx, "Panic in FederateQuery", "panic", r, "stack", string(debug.Stack()))
+					slog.ErrorContext(ctx, "Panic while answering a query", "panic", r, "stack", string(debug.Stack()))
 					response = graphql.Response{
 						Errors: []any{
 							map[string]any{
@@ -56,7 +56,7 @@ func Handler(f QueryFederator) http.Handler {
 					}
 				}
 			}()
-			response = f.FederateQuery(ctx, req, consumerAssertion)
+			response = a.Answer(ctx, consumerAssertion, req)
 		}()
 
 		w.Header().Set("Content-Type", "application/json")

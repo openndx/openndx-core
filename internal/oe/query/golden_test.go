@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Lanka Software Foundation
 
-package federator_test
+package query_test
 
-// Golden tests for FederateQuery.
+// Golden tests for Service.Answer.
 //
-// These tests pin the observable behaviour of the federation pipeline so the
-// refactor in docs/DESIGN-oe-federator-decoupling.md can proceed safely. They
-// only touch the federator through its exported API and talk to fake providers,
-// PDP and consent engine over HTTP, so they survive internal restructuring.
-// When the constructor changes, update newGoldenFederator only.
+// These tests pin the observable behaviour of answering a query, from preparing
+// it through policy and consent to fetching and merging the data. They only
+// touch the service through its exported API and talk to fake providers, PDP
+// and consent engine over HTTP, so they survive internal restructuring. When a
+// constructor changes, update newGoldenService only.
 //
 // Each case records a transcript (response, outbound PDP / consent / provider
 // requests, audit events) and compares it with testdata/golden/<case>.json.
 // Regenerate after an intentional behaviour change with:
 //
-//	go test ./internal/oe/federator -run TestFederateQueryGolden -update
+//	go test ./internal/oe/query -run TestAnswerGolden -update
 
 import (
 	"context"
@@ -39,6 +39,7 @@ import (
 	"github.com/openndx/openndx-core/internal/oe/pkg/graphql"
 	"github.com/openndx/openndx-core/internal/oe/policy"
 	"github.com/openndx/openndx-core/internal/oe/provider"
+	"github.com/openndx/openndx-core/internal/oe/query"
 	"github.com/stretchr/testify/require"
 )
 
@@ -109,9 +110,9 @@ type goldenCase struct {
 	name    string
 	request graphql.Request
 
-	// noPDP leaves the PDP URL unset so the policy check is skipped.
+	// noPDP runs without a PDP, as with pdp.url unset: every field is allowed.
 	noPDP bool
-	// noConsent leaves the consent engine and ownerIdArgName unset.
+	// noConsent runs without a consent engine, as with consentEngine.url unset.
 	noConsent bool
 	// pdpStatus overrides the PDP HTTP status (default 200).
 	pdpStatus int
@@ -338,13 +339,13 @@ var goldenCases = []goldenCase{
 	},
 }
 
-func TestFederateQueryGolden(t *testing.T) {
+func TestAnswerGolden(t *testing.T) {
 	for _, tc := range goldenCases {
 		t.Run(tc.name, func(t *testing.T) {
 			env := newGoldenEnv(t, tc)
-			f := newGoldenFederator(t, env)
+			s := newGoldenService(t, env)
 
-			got := env.run(t, f, tc.request)
+			got := env.run(t, s, tc.request)
 
 			path := filepath.Join("testdata", "golden", tc.name+".json")
 			if *update {
@@ -359,31 +360,38 @@ func TestFederateQueryGolden(t *testing.T) {
 	}
 }
 
-// newGoldenFederator is the only place the golden suite constructs a Federator.
-// It wires the real PDP, consent and provider clients the way cmd/oe/main.go does.
-func newGoldenFederator(t *testing.T, env *goldenEnv) *federator.Federator {
+// newGoldenService is the only place the golden suite constructs a Service. It
+// wires the real PDP, consent and provider clients the way cmd/oe/main.go does,
+// with the allow-all policy without a PDP and the not-configured consent step
+// without a consent engine.
+func newGoldenService(t *testing.T, env *goldenEnv) *query.Service {
 	t.Helper()
 
+	auditor := middleware.NewAuditor(env.audit, "SERVICE", "orchestration-engine")
 	schemas, err := schema.FromSDL(goldenSchemaSDL)
 	require.NoError(t, err)
 	providers, err := provider.NewRegistry(env.providers...)
 	require.NoError(t, err)
-	deps := federator.Deps{
+	f, err := federator.New(federator.Deps{
 		Providers: federator.ProviderLookup(providers.Get),
 		Schemas:   schemas,
-		Auditor:   middleware.NewAuditor(env.audit, "SERVICE", "orchestration-engine"),
-	}
-	if env.pdpURL != "" {
-		deps.Policy = policy.NewPdpClient(env.pdpURL)
-	}
-	opts := federator.Options{ArgMapping: goldenArgMappings}
-	if env.consentURL != "" {
-		deps.Consent = consent.NewCEServiceClient(env.consentURL)
-		opts.OwnerIDArgName = "nic"
-	}
-	f, err := federator.New(deps, opts)
+		Auditor:   auditor,
+	}, federator.Options{ArgMapping: goldenArgMappings})
 	require.NoError(t, err)
-	return f
+
+	var decider query.Policy = policy.AllowAll{}
+	if env.pdpURL != "" {
+		decider = policy.NewService(policy.NewPdpClient(env.pdpURL), auditor)
+	}
+	var obtainer query.Consent = consent.NotConfigured{}
+	if env.consentURL != "" {
+		obtainer, err = consent.NewService(consent.NewCEServiceClient(env.consentURL), "nic", auditor)
+		require.NoError(t, err)
+	}
+
+	s, err := query.NewService(f, decider, obtainer, auditor)
+	require.NoError(t, err)
+	return s
 }
 
 type providerCall struct {
@@ -524,7 +532,7 @@ func (e *goldenEnv) providerServer(t *testing.T, p goldenProvider, status int, b
 	return srv
 }
 
-func (e *goldenEnv) run(t *testing.T, f *federator.Federator, req graphql.Request) []byte {
+func (e *goldenEnv) run(t *testing.T, s *query.Service, req graphql.Request) []byte {
 	t.Helper()
 
 	consumer := &auth.ConsumerAssertion{ApplicationID: "app-golden"}
@@ -536,7 +544,7 @@ func (e *goldenEnv) run(t *testing.T, f *federator.Federator, req graphql.Reques
 				e.transcript.Panicked = true
 			}
 		}()
-		resp = f.FederateQuery(context.Background(), req, consumer)
+		resp = s.Answer(context.Background(), consumer, req)
 	}()
 
 	// Round-trip through JSON so the transcript reflects the wire format.

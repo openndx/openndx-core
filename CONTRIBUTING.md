@@ -181,7 +181,7 @@ Keep the following in mind:
 
 - The unit tests do not need a running database. The Consent Engine, Policy Decision Point and Portal Backend tests use in-memory SQLite, with helpers in `internal/pdp/pdptest` and `internal/pb/database/dbtest`.
 - The PostgreSQL tests in `cmd/ce` and `internal/database` are skipped unless `TEST_DATABASE_URL` points to a disposable PostgreSQL database with `cmd/ce/schema.sql` applied.
-- The Orchestration Engine's golden tests compare its output with the files in `internal/oe/federator/testdata/golden`. After an intentional change, regenerate the files with `go test ./internal/oe/federator -run TestFederateQueryGolden -update`, and review the diff before committing it.
+- The Orchestration Engine's golden tests compare its output with the files in `internal/oe/query/testdata/golden`. After an intentional change, regenerate the files with `go test ./internal/oe/query -run TestAnswerGolden -update`, and review the diff before committing it.
 
 ### Linting the Way CI Does
 
