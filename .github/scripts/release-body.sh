@@ -70,6 +70,8 @@ for image in "${images[@]}"; do
 done
 echo '```'
 echo
+echo "Each image is a manifest list for \`linux/amd64\` and \`linux/arm64\`, with an SBOM and build provenance attached, and the digests above are the lists' digests. It was scanned for fixable CRITICAL CVEs before it was tagged."
+echo
 echo "The Admin and Member Portals are paused, unsupported prototypes, so the release has no images for them. Manage OpenNDX with the \`ondx\` CLI or the Portal Backend API."
 echo
 echo "### Helm chart"
