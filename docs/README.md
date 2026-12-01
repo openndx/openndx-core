@@ -41,7 +41,7 @@ A data consumer sends OpenNDX one query. OpenNDX checks the consumer's access, g
 
 ## Contribute
 
-- [Contributing guide](../CONTRIBUTING.md): prerequisites, `make` targets, ways to run the platform and pull requests
+- [Contributing guide](../CONTRIBUTING.md): the Contributor License Agreement, prerequisites, `make` targets, ways to run the platform and pull requests
 - [Integration tests](../tests/integration/README.md)
 - [Viewing audit records](../CONTRIBUTING.md#viewing-audit-records)
 - [Guidance for AI coding agents](../AGENTS.md)
