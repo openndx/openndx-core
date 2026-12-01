@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Lanka Software Foundation
 
 # Multi-stage Dockerfile for Consent Engine
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27-alpine AS builder
 
 WORKDIR /app
 
@@ -27,7 +27,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
     -o /app/ce ./cmd/ce
 
 # Final stage
-FROM alpine:3.17
+FROM alpine:3.24
 
 # Install runtime dependencies
 RUN apk --no-cache add ca-certificates tzdata
