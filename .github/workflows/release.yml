@@ -20,6 +20,16 @@
 #   before anything is built or pushed. To retry a release, re-run its failed
 #   jobs.
 #
+# Vulnerability gate:
+#   Each image is pushed under its sha tag only, and that digest is scanned with
+#   Trivy (.github/scripts/trivy-image.sh) on every platform. The release tags
+#   are added in one step once every image has passed: a fixable CRITICAL CVE in
+#   any of them fails the run before any image, chart or GitHub Release carries
+#   the version. A CVE that can't be fixed is accepted in .trivyignore with an
+#   expiry date. The final stage of each image is built without its layer cache,
+#   so its package upgrades are current on every attempt. A version tag never
+#   moves: Tag Images fails rather than point X.Y.Z at a different digest.
+#
 # The highest release:
 #   Only the highest release moves the `latest` and major version tags, becomes
 #   GitHub's latest release and updates the Homebrew cask; a pre-release does
@@ -34,6 +44,10 @@ on:
 
 env:
   REGISTRY: ghcr.io
+  # Platforms in every published manifest list; the Trivy steps iterate it too.
+  # Adding one needs a matching "Upload Trivy results" step, since each SARIF
+  # upload needs its own category.
+  PLATFORMS: linux/amd64,linux/arm64
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -109,16 +123,17 @@ jobs:
           overwrite: true # a re-run replaces the earlier attempt's
 
   # ---------------------------------------------------------------------------
-  # Build and push each image, and save its digest for the release body.
+  # Build each image for every platform, push it under its sha tag only, and
+  # scan that digest. Tag Images adds the release tags once all of them pass.
   # ---------------------------------------------------------------------------
   build-and-push:
-    name: Build and Publish - ${{ matrix.service.name }}
+    name: Build and Scan - ${{ matrix.service.name }}
     needs: release-notes
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
-      security-events: write
+      packages: write # push the image under its sha tag
+      security-events: write # upload Trivy results to code scanning
     strategy:
       # Never let one service's failure cancel the builds still in flight for the others.
       fail-fast: false
@@ -154,54 +169,64 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Place the release among the others
-        id: place
-        run: bash .github/scripts/release-place.sh "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+      # binfmt for the foreign-platform RUN steps in the final stages; the
+      # builder stages run on $BUILDPLATFORM, so little is emulated. Must come
+      # before setup-buildx-action, whose builder fixes its platforms at start.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Log in to Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The major version (1) and `latest` follow the highest release only.
-      # `latest=false` turns off metadata-action's own `latest`, which follows
-      # every stable semver tag. On 0.x the major tag is left out, since each
-      # 0.x minor release may break the one before. A pre-release gets only its
-      # version tag.
+      - name: Convert repository owner to lowercase
+        id: owner
+        run: echo "name=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      # Only the sha tag here; Tag Images adds the release tags after the scans.
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
-          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.service.image }}
-          flavor: |
-            latest=false
+          images: ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/${{ matrix.service.image }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}},enable=${{ steps.place.outputs.is_latest == 'true' && !startsWith(github.ref, 'refs/tags/v0.') }}
-            type=raw,value=latest,enable=${{ steps.place.outputs.is_latest == 'true' }}
             type=sha,format=long
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.description=${{ matrix.service.description }}
             org.opencontainers.image.licenses=Apache-2.0
             org.opencontainers.image.version=${{ needs.release-notes.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ needs.release-notes.outputs.build_time }}
 
       - name: Build and push
         id: build-push
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.service.context }}
           file: ${{ matrix.service.dockerfile }}
+          # A manifest list, so the digest below is the list's: what the scan,
+          # the release tags and the release notes all refer to.
+          platforms: ${{ env.PLATFORMS }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # The final stage is built without its layer cache: a cached
+          # `apk upgrade` layer would keep the packages of an earlier build, and
+          # with them a CVE Alpine has since fixed. The builder stages keep theirs.
+          no-cache-filters: runtime
+          # Attach an SBOM and SLSA build provenance to the image in GHCR.
+          provenance: mode=max
+          sbom: true
           build-args: |
             BUILD_VERSION=${{ needs.release-notes.outputs.version }}
             BUILD_TIME=${{ needs.release-notes.outputs.build_time }}
@@ -226,40 +251,155 @@ jobs:
           retention-days: 1
           overwrite: true # a re-run replaces the earlier attempt's
 
-      - name: Run Trivy vulnerability scanner
-        id: trivy
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        continue-on-error: true
+      # Same Trivy version as the validate workflows and the weekly scan. The
+      # binary is cached by version, so only a cold cache downloads it.
+      - name: Setup Trivy
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
-          image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
-          format: "sarif"
-          output: "trivy-results.sarif"
-          severity: "CRITICAL,HIGH"
-          ignore-unfixed: false
+          version: v0.69.3
+          cache: true
 
-      - name: Upload Trivy results to GitHub Security
-        if: hashFiles('trivy-results.sarif') != ''
+      # Scans each platform in PLATFORMS and never fails on findings, so the
+      # uploads below always run; "Gate on image CVEs" decides.
+      - name: Run Trivy vulnerability scanner
+        id: trivy-scan
+        env:
+          IMAGE_REF: ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/${{ matrix.service.image }}@${{ steps.build-push.outputs.digest }}
+          IMAGE_NAME: ${{ matrix.service.image }}
+        run: bash .github/scripts/trivy-image.sh scan "$IMAGE_REF" "$IMAGE_NAME"
+
+      # One upload per (image, platform): two uploads sharing a category fail
+      # the run. hashFiles tolerates a platform that failed to scan. A failed
+      # upload doesn't block the release; the gate below doesn't depend on it.
+      - name: Upload Trivy results (linux/amd64)
+        if: always() && steps.trivy-scan.outcome == 'success' && hashFiles(format('trivy-{0}-linux-amd64.sarif', matrix.service.image)) != ''
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: trivy-results.sarif
-          category: trivy-${{ matrix.service.image }}
+          sarif_file: trivy-${{ matrix.service.image }}-linux-amd64.sarif
+          category: ${{ matrix.service.image }}-linux-amd64
+
+      - name: Upload Trivy results (linux/arm64)
+        if: always() && steps.trivy-scan.outcome == 'success' && hashFiles(format('trivy-{0}-linux-arm64.sarif', matrix.service.image)) != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-${{ matrix.service.image }}-linux-arm64.sarif
+          category: ${{ matrix.service.image }}-linux-arm64
+
+      # Fails on a fixable CRITICAL CVE, or on a platform that couldn't be
+      # scanned. Fixable HIGH findings are reported only.
+      - name: Gate on image CVEs
+        if: steps.trivy-scan.outcome == 'success'
+        env:
+          IMAGE_NAME: ${{ matrix.service.image }}
+          UNSCANNED: ${{ steps.trivy-scan.outputs.failed_platforms }}
+        run: bash .github/scripts/trivy-image.sh gate "$IMAGE_NAME"
 
       - name: Job summary
         if: always()
         env:
           SERVICE_NAME: ${{ matrix.service.name }}
-          REPO_OWNER: ${{ github.repository_owner }}
+          OWNER: ${{ steps.owner.outputs.name }}
           SERVICE_IMAGE: ${{ matrix.service.image }}
-          VERSION: ${{ needs.release-notes.outputs.version }}
           DIGEST: ${{ steps.build-push.outputs.digest }}
         run: |
           {
             echo "### $SERVICE_NAME"
             echo ""
-            echo "- **Image:** \`${REGISTRY}/${REPO_OWNER}/${SERVICE_IMAGE}:${VERSION}\`"
+            echo "- **Image:** \`${REGISTRY}/${OWNER}/${SERVICE_IMAGE}\`, for \`${PLATFORMS}\`"
             if [ -n "$DIGEST" ]; then echo "- **Digest:** \`${DIGEST}\`"; fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # Add the release tags to the scanned digests, once every image has passed
+  # its scan, so a failed scan leaves no image tagged with a version that
+  # didn't ship.
+  # ---------------------------------------------------------------------------
+  tag-images:
+    name: Tag Images
+    needs: [release-notes, build-and-push]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # add tags to the images in GHCR
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Place the release among the others
+        id: place
+        run: bash .github/scripts/release-place.sh "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Download image digests
+        uses: actions/download-artifact@v8
+        with:
+          pattern: digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag the scanned images
+        env:
+          VERSION: ${{ needs.release-notes.outputs.version }}
+          IS_LATEST: ${{ steps.place.outputs.is_latest }}
+        run: |
+          OWNER=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+
+          # Every image gets its version. A stable release also gets its minor
+          # line (X.Y), and the highest release `latest` and, from 1.0, its
+          # major version. A pre-release gets its version only.
+          TAGS=("$VERSION")
+          if [[ "$VERSION" != *-* ]]; then
+            TAGS+=("${VERSION%.*}")
+            if [ "$IS_LATEST" = true ]; then
+              MAJOR="${VERSION%%.*}"
+              if [ "$MAJOR" != 0 ]; then TAGS+=("$MAJOR"); fi
+              TAGS+=(latest)
+            fi
+          fi
+          echo "Release tags: ${TAGS[*]}"
+
+          # A version tag never moves. Check every image before tagging any: a
+          # version tag that already points at another digest means this
+          # version was published from a different build.
+          for FILE in "$RUNNER_TEMP"/digests/*.txt; do
+            IMAGE=$(basename "$FILE" .txt)
+            DIGEST=$(tr -d '[:space:]' < "$FILE")
+            REF="${REGISTRY}/${OWNER}/${IMAGE}"
+            # Inspected on its own, not piped: a run step without `shell:` has no
+            # pipefail, so a failed inspect would read as an empty digest.
+            if MANIFEST=$(docker buildx imagetools inspect "${REF}:${VERSION}" --format '{{json .Manifest}}' 2> "$RUNNER_TEMP/inspect.err"); then
+              EXISTING=$(jq -r .digest <<< "$MANIFEST")
+              if [ "$EXISTING" != "$DIGEST" ]; then
+                echo "::error::${REF}:${VERSION} is already published as ${EXISTING}, and a version tag never moves; this run built ${DIGEST}. Re-run only the failed jobs of the run that published it."
+                exit 1
+              fi
+            elif ! grep -qi 'not found' "$RUNNER_TEMP/inspect.err"; then
+              echo "::error::Couldn't check ${REF}:${VERSION}: $(tr '\n' ' ' < "$RUNNER_TEMP/inspect.err")"
+              exit 1
+            fi
+          done
+
+          echo "## Image tags" >> "$GITHUB_STEP_SUMMARY"
+          for FILE in "$RUNNER_TEMP"/digests/*.txt; do
+            IMAGE=$(basename "$FILE" .txt)
+            DIGEST=$(tr -d '[:space:]' < "$FILE")
+            REF="${REGISTRY}/${OWNER}/${IMAGE}"
+            TAG_ARGS=()
+            for TAG in "${TAGS[@]}"; do TAG_ARGS+=(--tag "${REF}:${TAG}"); done
+            docker buildx imagetools create "${TAG_ARGS[@]}" "${REF}@${DIGEST}"
+            echo "- \`${REF}\`: ${TAGS[*]} → \`${DIGEST}\`" >> "$GITHUB_STEP_SUMMARY"
+          done
 
   # ---------------------------------------------------------------------------
   # Publish the Helm chart in lockstep with the app: chart X.Y.Z has
@@ -268,7 +408,7 @@ jobs:
   # ---------------------------------------------------------------------------
   publish-chart:
     name: Publish Helm Chart
-    needs: [release-notes, build-and-push]
+    needs: [release-notes, tag-images]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -319,7 +459,7 @@ jobs:
   # ---------------------------------------------------------------------------
   goreleaser:
     name: Publish the CLI and the GitHub Release
-    needs: [release-notes, build-and-push, publish-chart]
+    needs: [release-notes, build-and-push, tag-images, publish-chart]
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the GitHub Release, and generate its pull request list

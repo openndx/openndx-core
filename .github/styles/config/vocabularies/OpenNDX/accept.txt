@@ -13,6 +13,7 @@
 (?i)cmd
 (?i)compose
 (?i)configs?
+(?i)CVEs?
 (?i)Dependabot
 (?i)deployers?
 (?i)dev

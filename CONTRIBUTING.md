@@ -289,8 +289,8 @@ A title of type `feat`, `fix` or `docs` gets its label for you, and so does a br
 
 Each component's validate workflow runs when a pull request changes that component's files, as defined by the `paths` filters in `.github/workflows/*-validate.yml`.
 
-- For a Go service, the workflow checks that `go mod tidy` leaves `go.mod` and `go.sum` unchanged, runs golangci-lint on the changed lines, builds the service, runs the unit tests, and builds the Docker image and scans it with Trivy.
-- For the Consent Portal, the workflow runs `eslint`, and builds and scans the Docker image.
+- For a Go service, the workflow checks that `go mod tidy` leaves `go.mod` and `go.sum` unchanged, runs golangci-lint on the changed lines, builds the service, runs the unit tests, and builds the Docker image and scans it with Trivy, failing on a fixable CRITICAL CVE (see [Image CVEs](docs/RELEASE.md#image-cves)).
+- For the Consent Portal, the workflow runs `eslint`, and builds and scans the Docker image in the same way.
 - For the Consent Engine, a `database` job also runs the PostgreSQL tests in `cmd/ce` and `internal/database` against PostgreSQL 17. Locally, these tests are skipped unless `TEST_DATABASE_URL` is set; see [Unit Tests](#unit-tests).
 
 The integration tests run when a pull request changes the Orchestration Engine, the Policy Decision Point or the Consent Engine, a shared package they use, `go.mod`, `go.sum` or `tests/integration`. The `paths` filters in `.github/workflows/integration-tests.yml` list them.

@@ -24,6 +24,8 @@ on:
       - "Makefile"
       - ".dockerignore"
       - ".github/workflows/consent-engine-validate.yml"
+      - ".trivyignore"
+      - ".github/scripts/trivy-image.sh"
   workflow_dispatch:
 
 concurrency:
@@ -148,18 +150,30 @@ jobs:
             BUILD_VERSION=${{ github.sha }}
             BUILD_TIME=${{ github.event.pull_request.updated_at || github.run_id || '2025-01-01T00:00:00Z' }}
             GIT_COMMIT=${{ github.sha }}
+          # The final stage is built without its layer cache, as in a release, so
+          # its package upgrades are current and the scan sees what would ship.
+          no-cache-filters: runtime
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@master
+      # Fails on a fixable CRITICAL CVE, as the release does; fixable HIGH
+      # findings are reported only. .github/scripts/trivy-image.sh holds the
+      # policy, and .trivyignore the accepted risks.
+      - name: Setup Trivy
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ steps.repo.outputs.name }}/consent-engine:pr-${{ github.event.pull_request.number || 'manual' }}
-          format: "sarif"
-          output: "trivy-results.sarif"
+          version: v0.69.3
+          cache: true
 
-      - name: Upload Trivy scan results
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
-        with:
-          sarif_file: "trivy-results.sarif"
+      - name: Scan the image
+        id: trivy-scan
+        env:
+          IMAGE_REF: ${{ env.REGISTRY }}/${{ steps.repo.outputs.name }}/consent-engine:pr-${{ github.event.pull_request.number || 'manual' }}
+          IMAGE_NAME: consent-engine
+        run: bash .github/scripts/trivy-image.sh scan "$IMAGE_REF" "$IMAGE_NAME"
+
+      - name: Gate on image CVEs
+        env:
+          IMAGE_NAME: consent-engine
+          UNSCANNED: ${{ steps.trivy-scan.outputs.failed_platforms }}
+        run: bash .github/scripts/trivy-image.sh gate "$IMAGE_NAME"

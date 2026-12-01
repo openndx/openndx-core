@@ -22,7 +22,7 @@ A tag pushed by hand also starts `release.yml`, but it releases only if `version
 `release.yml` runs on the release tag only, and in this order:
 
 1. **Release Notes** checks that `version.txt` names the tag, and takes the version's section out of `CHANGELOG.md`. It fails unless the tagged commit is the one that wrote the section, so the release can't carry anything merged after the notes were written. Nothing is built before it passes.
-2. **Build and Publish** builds the images of the five maintained components and pushes them to `ghcr.io/openndx/<image>`:
+2. **Build and Scan** builds the images of the five maintained components for `linux/amd64` and `linux/arm64`, with an SBOM and build provenance attached, and pushes each to `ghcr.io/openndx/<image>` under its `sha-<commit>` tag only. Trivy then scans that digest on both platforms, and a fixable CRITICAL CVE fails the run (see [Image CVEs](#image-cves)):
 
    | Category     | Service               | Image Name              |
    | :----------- | :-------------------- | :---------------------- |
@@ -32,10 +32,9 @@ A tag pushed by hand also starts `release.yml`, but it releases only if `version
    |              | Orchestration Engine  | `orchestration-engine`  |
    | **Frontend** | Consent Portal        | `consent-portal`        |
 
-   Each image is tagged with the version (`0.8.0`), its minor line (`0.8`) and `sha-<commit>`. Only the highest release also gets `latest`, and from 1.0 the major version (`1`). A pre-release, such as `0.8.0-rc.1`, gets only its version and `sha-<commit>`. Trivy scans each image and uploads its findings to the repository's code scanning alerts. Its findings don't fail the release.
-
-3. **Publish Helm Chart** packages the [chart](../deploy/helm/openndx/README.md) at the release's version, with `appVersion` set to it, and pushes it to `oci://ghcr.io/openndx/charts/openndx`. Chart 0.8.0 therefore deploys the 0.8.0 images by default. `Chart.yaml` holds placeholder versions, so don't bump them by hand; a change to the chart alone ships in the next release.
-4. **Publish the CLI and the GitHub Release** runs GoReleaser, which:
+3. **Tag Images** runs once every image has passed its scan, so a failed scan leaves no image carrying a version that didn't ship. It tags each scanned digest with the version (`0.8.0`) and its minor line (`0.8`). Only the highest release also gets `latest`, and from 1.0 the major version (`1`). A pre-release, such as `0.8.0-rc.1`, gets only its version. A version tag never moves: once `0.8.0` points at an image, a later run that built a different one fails here rather than re-point it.
+4. **Publish Helm Chart** packages the [chart](../deploy/helm/openndx/README.md) at the release's version, with `appVersion` set to it, and pushes it to `oci://ghcr.io/openndx/charts/openndx`. Chart 0.8.0 therefore deploys the 0.8.0 images by default. `Chart.yaml` holds placeholder versions, so don't bump them by hand; a change to the chart alone ships in the next release.
+5. **Publish the CLI and the GitHub Release** runs GoReleaser, which:
    - builds the `ondx` archives and publishes them on the GitHub Release, with build provenance attestations that `gh attestation verify <archive> --repo openndx/openndx-core` checks;
    - creates the GitHub Release. Its notes open with the version's `CHANGELOG.md` section, then list the images with their digests, the commands that install the chart and the CLI, and GitHub's list of the pull requests merged since the previous release, grouped by their [release-notes labels](../CONTRIBUTING.md#release-notes-labels);
    - updates the Homebrew tap, `openndx/homebrew-tap`, when the release is the highest and the `TAP_TOKEN` secret is set.
@@ -47,12 +46,25 @@ When a change to a service reaches `main`, that service's publish workflow build
 ## When a Release Fails
 
 - **At Release Notes**, nothing was built or pushed. `auto-tag.yml` runs the same checks before it tags, so this happens only to a tag pushed by hand. Release through a pull request instead.
-- **At a later job**, open the run and choose **Re-run failed jobs**. The jobs that passed keep their results.
+- **At Gate on image CVEs**, that image has a fixable CRITICAL CVE. No image has the version's tags yet, and no chart or GitHub Release was published. Fix the image as [Image CVEs](#image-cves) says, then re-run the failed jobs.
+- **At a later job**, open the run and choose **Re-run failed jobs**. The jobs that passed keep their results. Don't choose **Re-run all jobs** once the images are tagged: it builds them again, and **Tag Images** then fails rather than move the version tags.
 - **If `auto-tag.yml` pushed the tag but couldn't start `release.yml`**, start it on the tag yourself. Re-running `auto-tag.yml` finds the tag and stops.
 
   ```bash
   gh workflow run release.yml --repo openndx/openndx-core --ref vX.Y.Z
   ```
+
+## Image CVEs
+
+Trivy checks the images in three places, all through [`.github/scripts/trivy-image.sh`](../.github/scripts/trivy-image.sh):
+
+- **Pull requests:** each validate workflow scans the image it builds.
+- **Releases:** `release.yml` scans each image's digest on every platform before any release tag is added.
+- **Weekly:** [`image-scan.yml`](../.github/workflows/image-scan.yml) scans the published `latest` images, so a CVE published after a release still shows up. It blocks nothing; the run fails.
+
+Only findings with a fix available count. A fixable CRITICAL fails the check, and so does a platform Trivy can't scan. Fixable HIGH findings are reported in the job summary without failing anything. Releases and the weekly scan also upload their findings to the repository's code scanning alerts.
+
+To fix a failure, update the image. The final stage of each image is built without its layer cache and runs `apk upgrade`, so a new build picks up the Alpine fixes published since its base image was built; a newer base image or Go version fixes the rest. For a CVE that can't be fixed that way, list it in [`.trivyignore`](../.trivyignore) in a pull request, with the reason on the line above and an expiry date (`CVE-2026-12345 exp:2026-12-31`). It counts again from that date.
 
 ## Fixes to a Released Version
 
@@ -68,6 +80,7 @@ Use the `ondx` CLI or the Portal Backend API for management. The Consent Portal 
 
 ```bash
 docker pull ghcr.io/openndx/portal-backend:0.8.0
+docker buildx imagetools inspect ghcr.io/openndx/portal-backend:0.8.0   # its platforms
 helm show chart oci://ghcr.io/openndx/charts/openndx --version 0.8.0
 gh attestation verify ondx_linux_amd64.tar.gz --repo openndx/openndx-core
 ```

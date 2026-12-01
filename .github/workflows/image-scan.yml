@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
+# Scans the `latest` image of each maintained component every week, so a CVE
+# published after a release is noticed without waiting for the next one. A
+# fixable CRITICAL CVE fails the run; nothing depends on it, so it blocks no
+# release. The findings are also uploaded to code scanning, in the same
+# categories as the release scan, so the alerts follow the image as it is fixed.
+#
+# The scan policy and accepted risks are in .github/scripts/trivy-image.sh and
+# .trivyignore.
+name: Published Image Scan
+
+on:
+  schedule:
+    - cron: "0 3 * * 1" # Mondays 03:00 UTC
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  # Platforms in every published manifest list. Adding one needs a matching
+  # "Upload Trivy results" step, since each SARIF upload needs its own category.
+  PLATFORMS: linux/amd64,linux/arm64
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Scan ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Admin and Member Portals are paused, unsupported prototypes.
+        image: [portal-backend, policy-decision-point, consent-engine, orchestration-engine, consent-portal]
+    permissions:
+      contents: read
+      packages: read # pull the published images
+      security-events: write # upload Trivy results to code scanning
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false # the job only reads the repository
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Convert repository owner to lowercase
+        id: owner
+        run: echo "name=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      # Same Trivy version as release.yml. The binary is cached by version, so
+      # only a cold cache downloads it.
+      - name: Setup Trivy
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.69.3
+          cache: true
+
+      - name: Run Trivy vulnerability scanner
+        id: trivy-scan
+        env:
+          IMAGE_REF: ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/${{ matrix.image }}:latest
+          IMAGE_NAME: ${{ matrix.image }}
+        run: bash .github/scripts/trivy-image.sh scan "$IMAGE_REF" "$IMAGE_NAME"
+
+      # One upload per (image, platform): two uploads sharing a category fail
+      # the run. hashFiles tolerates a platform that failed to scan. A failed
+      # upload doesn't hide the gate.
+      - name: Upload Trivy results (linux/amd64)
+        if: always() && steps.trivy-scan.outcome == 'success' && hashFiles(format('trivy-{0}-linux-amd64.sarif', matrix.image)) != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-${{ matrix.image }}-linux-amd64.sarif
+          category: ${{ matrix.image }}-linux-amd64
+
+      - name: Upload Trivy results (linux/arm64)
+        if: always() && steps.trivy-scan.outcome == 'success' && hashFiles(format('trivy-{0}-linux-arm64.sarif', matrix.image)) != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-${{ matrix.image }}-linux-arm64.sarif
+          category: ${{ matrix.image }}-linux-arm64
+
+      - name: Gate on image CVEs
+        if: steps.trivy-scan.outcome == 'success'
+        env:
+          IMAGE_NAME: ${{ matrix.image }}
+          UNSCANNED: ${{ steps.trivy-scan.outputs.failed_platforms }}
+        run: bash .github/scripts/trivy-image.sh gate "$IMAGE_NAME"
