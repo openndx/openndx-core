@@ -2,14 +2,11 @@
 # Copyright (c) 2026 Lanka Software Foundation
 
 # Multi-stage Dockerfile for Consent Engine
-FROM golang:1.26-alpine AS builder
+# The builder is pinned to $BUILDPLATFORM, so the compile runs natively and
+# cross-compiles to each target platform instead of running under emulation.
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine3.24 AS builder
 
 WORKDIR /app
-
-# Build arguments
-ARG BUILD_VERSION=latest
-ARG BUILD_TIME
-ARG GIT_COMMIT
 
 # Install build dependencies
 RUN apk add --no-cache git ca-certificates tzdata
@@ -21,16 +18,26 @@ RUN go mod download
 # Copy source code (this layer is invalidated only on code changes)
 COPY . .
 
+# Build arguments, declared after the module download so that a new version
+# or target platform reuses its layer. TARGETOS and TARGETARCH describe the
+# image being built, not the platform this stage runs on.
+ARG BUILD_VERSION=latest
+ARG BUILD_TIME
+ARG GIT_COMMIT
+ARG TARGETOS
+ARG TARGETARCH
+
 # Build the application
-RUN CGO_ENABLED=0 GOOS=linux go build \
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build \
     -ldflags="-w -s -X main.Version=${BUILD_VERSION} -X main.BuildTime=${BUILD_TIME} -X main.GitCommit=${GIT_COMMIT}" \
     -o /app/ce ./cmd/ce
 
 # Final stage
-FROM alpine:3.17
+FROM alpine:3.24 AS runtime
 
-# Install runtime dependencies
-RUN apk --no-cache add ca-certificates tzdata
+# Install the Alpine fixes published since the base image was built, and the
+# runtime dependencies
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata
 
 # Create non-root user with specific UID for WSO2 Choreo compliance
 RUN adduser -D -s /bin/sh -u 10001 appuser

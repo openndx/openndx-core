@@ -24,6 +24,10 @@ cmd/oe/config.yaml
 cmd/oe/config.example.yaml
 cmd/oe/config.docker.yaml
 
+# Release files: every release commit changes them, and no image needs them.
+CHANGELOG.md
+version.txt
+
 # Local environment / secrets
 .env
 .env.*

@@ -203,7 +203,9 @@ services:
       thunderid:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost/health"]
+      # 127.0.0.1, not localhost: nginx listens on IPv4 only, and the image
+      # resolves localhost to the IPv6 ::1 first.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health"]
       interval: 15s
       timeout: 5s
       retries: 5
