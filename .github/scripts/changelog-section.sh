@@ -8,8 +8,9 @@
 # file or the section is missing, or the section is empty.
 #
 # Shared so a section is checked exactly the way it will be released:
-# release-notes.sh uses it for the GitHub Release body (release.yml), and
-# check-changelog-links.sh for the links a release PR adds.
+# release-notes.sh uses it for the GitHub Release body (release.yml),
+# check-changelog-links.sh for the links a release PR adds, and the
+# draft-changelog skill (.agents/skills) on its draft.
 #
 # Usage: changelog-section.sh VERSION [FILE]    FILE defaults to CHANGELOG.md
 set -euo pipefail
