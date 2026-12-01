@@ -91,7 +91,7 @@ The [documentation index](docs/README.md) lists every guide and reference, group
 
 ## Contributing
 
-To build, test or run the services from source, see [CONTRIBUTING.md](CONTRIBUTING.md). It covers the prerequisites on each operating system, every `make` target, the ways to run the platform and how to submit a pull request. Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md).
+To build, test or run the services from source, see [CONTRIBUTING.md](CONTRIBUTING.md). It covers the Contributor License Agreement, the prerequisites on each operating system, every `make` target, the ways to run the platform and how to submit a pull request. Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

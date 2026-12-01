@@ -8,6 +8,14 @@ This guide explains how to set up a development environment, how to run the test
 
 This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold it. Please report unacceptable behavior to the project maintainers.
 
+## Contributor License Agreement
+
+Before your first pull request to this repository can be merged, you need to sign the [Lanka Software Foundation Contributor License Agreement](https://cla-assistant.io/openndx/openndx-core). It grants Lanka Software Foundation a license to your contributions, and you keep the copyright. Read it before you sign. If your employer may own what you write, read section 4 of the agreement first.
+
+If you haven't signed yet, the CLA Assistant bot comments on your pull request with a link to sign, and the `license/cla` check blocks the merge until every author of the pull request's commits has signed. Signatures are kept per repository, so each OpenNDX repository you contribute to asks you to sign.
+
+The bot matches each commit to a GitHub account by its author email. If the bot can't match a commit, add that email to your account under **Settings → Emails** and use the recheck link in the bot comment, or amend the commits to use an email that is on your account and push them again.
+
 ## Before You Start
 
 - Search the [existing issues](https://github.com/openndx/openndx-core/issues?q=is%3Aissue) and [pull requests](https://github.com/openndx/openndx-core/pulls) to make sure that nobody is already working on the same change.
@@ -281,10 +289,13 @@ The Docs CI workflow runs `make mdlint`, `make linkcheck` and `make prose` when 
 
 A TruffleHog secret scan and the [license header check](#license-headers) run on every pull request, and CodeRabbit, an automated reviewer, also comments on pull requests.
 
+CLA Assistant, rather than a workflow, reports the `license/cla` check on every pull request. It passes once every commit author has signed the [Contributor License Agreement](#contributor-license-agreement).
+
 ### Review and Merge
 
 The `main` branch requires:
 
+- a passing `license/cla` check, so every commit author must have signed the [Contributor License Agreement](#contributor-license-agreement);
 - at least one approving review;
 - approval of the latest push by someone other than the person who pushed it, so a push made after an approval needs a new approval;
 - the resolution of every review conversation.
