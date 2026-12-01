@@ -143,4 +143,4 @@ To build, test or run the services from source, see [CONTRIBUTING.md](CONTRIBUTI
 
 ## License
 
-Copyright (c) 2025-2026 Lanka Software Foundation. Licensed under the [Apache License 2.0](LICENSE).
+Copyright (c) 2025 Lanka Software Foundation. Licensed under the [Apache License 2.0](LICENSE).
