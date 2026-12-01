@@ -20,7 +20,7 @@ Open National Data Exchange (OpenNDX) is an open-source data exchange platform b
 - **Consent that data owners control.** Owners approve, reject or revoke each request in the [Consent Portal](portals/apps/consent/README.md), and approved consent expires ([consent lifecycle](cmd/ce/CONSENT_LIFECYCLE.md)).
 - **Audited exceptions.** An administrator can let an application read a field without consent, with a legal basis and an expiry. The Orchestration Engine flags each such read in its audit events ([consent bypass](cmd/pdp/POLICY_MODEL.md#consent-bypass)).
 - **Managed from a CLI or an API.** Members, schemas, applications and their access are registered with the [`ondx` CLI](cmd/ondx/README.md) or the [Portal Backend](cmd/pb/README.md) API.
-- **Ready to deploy.** Every release publishes container images and `ondx` binaries, and the [Helm chart](deploy/helm/openndx/README.md) installs the services on Kubernetes.
+- **Ready to deploy.** Every release publishes container images, the [Helm chart](deploy/helm/openndx/README.md) that installs them on Kubernetes, and `ondx` binaries.
 
 ## Status
 
@@ -77,7 +77,7 @@ The [end-to-end walkthrough](dev/WALKTHROUGH.md) takes it from there: mock provi
 
 ## Deploy
 
-The [Helm chart](deploy/helm/openndx/README.md) installs the four services and the Consent Portal on Kubernetes, from the container images that each release publishes as `ghcr.io/openndx/<service>`. PostgreSQL, ThunderID, the data providers and the OpenTelemetry endpoint that receives audit records run outside the chart; its README lists what each needs. The [releases page](https://github.com/openndx/openndx-core/releases) lists each release's images, and the `ondx` CLI [installs](cmd/ondx/README.md#install) with Homebrew, an install script or `go install`.
+The [Helm chart](deploy/helm/openndx/README.md) installs the four services and the Consent Portal on Kubernetes, from the container images that each release publishes as `ghcr.io/openndx/<service>`. Each release publishes the chart too, at the same version, as `oci://ghcr.io/openndx/charts/openndx`. PostgreSQL, ThunderID, the data providers and the OpenTelemetry endpoint that receives audit records run outside the chart; its README lists what each needs. The [releases page](https://github.com/openndx/openndx-core/releases) lists each release's images, and the `ondx` CLI [installs](cmd/ondx/README.md#install) with Homebrew, an install script or `go install`.
 
 ## Documentation
 

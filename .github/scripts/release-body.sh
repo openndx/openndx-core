@@ -7,11 +7,12 @@
 #   1. the version's CHANGELOG.md section (NOTES);
 #   2. the published images, each with its digest: DIGESTS holds one
 #      <image>.txt file per image, containing that image's digest;
-#   3. how to install the ondx CLI. The latest release shows the commands that
+#   3. how to install the Helm chart, published at the same version;
+#   4. how to install the ondx CLI. The latest release shows the commands that
 #      install the newest version. Any other release, such as a pre-release,
 #      shows commands pinned to its own version, since the newest version is a
 #      different one;
-#   4. GitHub's list of the pull requests merged since the previous release
+#   5. GitHub's list of the pull requests merged since the previous release
 #      (PULL_REQUESTS), when given and not empty.
 #
 # Environment:
@@ -70,6 +71,17 @@ done
 echo '```'
 echo
 echo "The Admin and Member Portals are paused, unsupported prototypes, so the release has no images for them. Manage OpenNDX with the \`ondx\` CLI or the Portal Backend API."
+echo
+echo "### Helm chart"
+echo
+echo "Chart ${version} deploys the images above by default. [Its README](https://github.com/${repository}/blob/${tag}/deploy/helm/openndx/README.md) lists the values it needs."
+echo
+echo '```bash'
+echo "helm upgrade --install openndx oci://${registry}/${owner}/charts/openndx --version ${version} \\"
+echo "  --namespace openndx --create-namespace \\"
+echo "  -f my-values.yaml \\"
+echo "  --set-file 'orchestrationEngine.configFiles.schema\\.graphql=schema.graphql'"
+echo '```'
 echo
 echo "### ondx CLI"
 echo

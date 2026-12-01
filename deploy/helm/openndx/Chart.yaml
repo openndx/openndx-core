@@ -5,8 +5,12 @@ apiVersion: v2
 name: openndx
 description: A Helm chart for deploying the OpenNDX Data Exchange platform on Kubernetes
 type: application
-version: 0.1.0
-appVersion: "0.6.1"
+# Placeholders. The chart is released with the app, in lockstep: release.yml
+# packages it with --version and --app-version set to the release in
+# version.txt, so chart 1.2.3 deploys the 1.2.3 images by default. Don't bump
+# these by hand.
+version: 0.0.0
+appVersion: "0.0.0"
 home: https://github.com/openndx/openndx-core
 sources:
   - https://github.com/openndx/openndx-core

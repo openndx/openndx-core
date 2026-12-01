@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
+# The values release.yml and chart-validation.yml lint and render the chart
+# with: the required values (chart README, "Required values"), set to
+# placeholder addresses. The consumer schema comes from cmd/oe/schema.graphql
+# through --set-file. This file sits outside the chart so it isn't packaged;
+# it is not a starting point for a deployment.
+global:
+  idpPublicURL: https://idp.example.org
+
+consentEngine:
+  config:
+    consentPortalURL: https://consent.example.org
+
+consentPortal:
+  config:
+    consentEngineURL: https://consent-api.example.org/api/v1
+    idpSignInRedirectURL: https://consent.example.org/signin
+    idpSignOutRedirectURL: https://consent.example.org
+
+portalBackend:
+  config:
+    cors:
+      allowedOrigins:
+        - https://portal.example.org

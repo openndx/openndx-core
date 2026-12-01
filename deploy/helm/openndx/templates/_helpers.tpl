@@ -147,6 +147,14 @@ validate.yaml runs it, and openndx.config runs it before failing on its own.
 {{- $_ := set $errs "list" (append $errs.list (printf "networkPolicy.ingressFrom: the ingress controller's pods as NetworkPolicy peers, needed while an ingress is enabled (%s); or set networkPolicy.enabled=false" (join ", " .))) }}
 {{- end }}
 {{- end }}
+{{- /* Chart.yaml holds placeholder versions until release.yml packages the chart, so a chart from a checkout has no release to default the image tags to. */}}
+{{- if eq .Chart.AppVersion "0.0.0" }}
+{{- range list "orchestrationEngine" "policyDecisionPoint" "consentEngine" "consentPortal" "portalBackend" }}
+{{- if and (include "openndx.enabled" (dict "root" $ "values" .)) (not (index $.Values .).image.tag) }}
+{{- $_ := set $errs "list" (append $errs.list (printf "%s.image.tag: this chart is a checkout, whose Chart.yaml has no release version for the image tags; install the published chart, package this one with --app-version set to a release, or set the tag" .)) }}
+{{- end }}
+{{- end }}
+{{- end }}
 {{- with $errs.list | uniq }}
 {{- fail (printf "missing required values (see the chart README, \"Required values\"):\n  - %s" (join "\n  - " .)) }}
 {{- end }}
