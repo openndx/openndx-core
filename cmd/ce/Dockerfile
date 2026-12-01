@@ -21,7 +21,7 @@ COPY . .
 # Build arguments, declared after the module download so that a new version
 # or target platform reuses its layer. TARGETOS and TARGETARCH describe the
 # image being built, not the platform this stage runs on.
-ARG BUILD_VERSION=latest
+ARG BUILD_VERSION=dev
 ARG BUILD_TIME
 ARG GIT_COMMIT
 ARG TARGETOS

@@ -88,7 +88,7 @@ func run() error {
 	mux.HandleFunc("POST /api/v1/policy/decide", decisionHandler.GetPolicyDecision)
 
 	// Health check endpoint
-	mux.Handle("GET /health", utils.HealthHandler("policy-decision-point"))
+	mux.Handle("GET /health", utils.HealthHandler("policy-decision-point", Version))
 
 	// Create server configuration
 	serverConfig := &utils.ServerConfig{

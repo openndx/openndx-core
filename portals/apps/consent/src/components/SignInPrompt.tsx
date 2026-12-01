@@ -19,7 +19,7 @@ const SignInPrompt: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
+    <div className="min-h-screen pb-12 bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white rounded-lg shadow-lg overflow-hidden">
         <div className="bg-indigo-600 text-white p-6 text-center">
           <Shield className="h-12 w-12 mx-auto mb-2" />

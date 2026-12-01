@@ -162,7 +162,7 @@ func main() {
 	// requests, which no apiMux route matches.
 	mux := http.NewServeMux()
 
-	mux.Handle("GET /health", utils.HealthHandler("portal-backend"))
+	mux.Handle("GET /health", utils.HealthHandler("portal-backend", Version))
 
 	mux.Handle("/api/v1/", cors.CORS(&cfg.CORS)(authnManager.RequireAuthMiddleware()(caller.Middleware(memberService.MemberIDByOuID)(apiMux))))
 

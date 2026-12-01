@@ -191,6 +191,10 @@ paths:
                   service:
                     type: string
                     example: portal-backend
+                  version:
+                    type: string
+                    description: "The version the service was built as: the release version, such as 0.8.0, in a release image."
+                    example: "0.8.0"
 
   /api/v1/schemas:
     get:

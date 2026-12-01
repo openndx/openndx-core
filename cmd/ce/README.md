@@ -90,7 +90,7 @@ Full schemas: [openapi.yaml](openapi.yaml). Errors are `{"error": {"code": "..."
 | `GET /api/v1/consents/{consentId}` | One consent. `403` if it belongs to someone else.                                                                     |
 | `PUT /api/v1/consents/{consentId}` | Body `{"action": "approve" \| "reject" \| "revoke"}`. `409` if the consent is not in a state that allows the action.  |
 
-**System:** `GET /health` (`{"service": "consent-engine", "status": "healthy"}`) and `/metrics` (Prometheus, any method), both unauthenticated.
+**System:** `GET /health` (`{"service": "consent-engine", "status": "healthy", "version": "0.8.0"}`) and `/metrics` (Prometheus, any method), both unauthenticated.
 
 ## How it works
 

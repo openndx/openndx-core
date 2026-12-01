@@ -78,7 +78,7 @@ Full request and response schemas: [openapi.yaml](openapi.yaml). Success bodies 
 | `POST /api/v1/policy/grants`                                                | Grant an application access to fields for `30d` or `365d`; with `consentBypass` and `legalBasis`, a consent bypass |
 | `GET /api/v1/policy/grants/{id}`                                            | Read one grant                                                                                                     |
 | `POST /api/v1/policy/grants/{id}/revoke`                                    | Revoke one grant; it is kept with status `revoked`                                                                 |
-| `GET /health`                                                               | `{"service": "policy-decision-point", "status": "healthy"}`                                                        |
+| `GET /health`                                                               | `{"service": "policy-decision-point", "status": "healthy", "version": "0.8.0"}`                                    |
 
 A decision request and response:
 

@@ -115,7 +115,7 @@ func run() error {
 	mux := http.NewServeMux()
 	// Consumer endpoint: requires a token the IdP issued for OE's audience.
 	mux.Handle("POST /public/graphql", authnManager.RequireAuthMiddleware()(federator.Handler(federationObject)))
-	mux.Handle("GET /health", utils.HealthHandler("orchestration-engine"))
+	mux.Handle("GET /health", utils.HealthHandler("orchestration-engine", Version))
 
 	httpServer := utils.CreateServer(&utils.ServerConfig{
 		Port:         strconv.Itoa(config.Server.Port),

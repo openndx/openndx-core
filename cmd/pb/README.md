@@ -76,7 +76,7 @@ All routes are under `/api/v1` and need `Authorization: Bearer <token>`. Full sc
 | Consent bypass grants   | `GET /consent-bypass-grants`                                                                                  | `consent-bypass:read`          |
 |                         | `POST /applications/{applicationId}/consent-bypass-grants`, `POST /consent-bypass-grants/{grantId}/revoke`    | `consent-bypass:write`         |
 
-Outside `/api/v1`, with no authentication: `GET /health` (liveness only, it does not check the database). The authorization model, including the `-all` scopes and what each ThunderID role may do, is in [AUTHORIZATION.md](AUTHORIZATION.md).
+Outside `/api/v1`, with no authentication: `GET /health` (liveness only, it does not check the database), which reports the service and the version it was built as: `{"service": "portal-backend", "status": "healthy", "version": "0.8.0"}`. The authorization model, including the `-all` scopes and what each ThunderID role may do, is in [AUTHORIZATION.md](AUTHORIZATION.md).
 
 ## How it works
 

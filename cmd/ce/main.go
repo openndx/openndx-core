@@ -111,7 +111,7 @@ func run() error {
 	mux.Handle("GET /api/v1/consents/{consentId}", authenticate(http.HandlerFunc(portalHandler.GetConsent)))
 	mux.Handle("PUT /api/v1/consents/{consentId}", authenticate(http.HandlerFunc(portalHandler.UpdateConsent)))
 
-	mux.Handle("GET /health", utils.HealthHandler("consent-engine"))
+	mux.Handle("GET /health", utils.HealthHandler("consent-engine", Version))
 
 	// Register /metrics endpoint for Prometheus scraping
 	mux.Handle("/metrics", monitoring.Handler())
