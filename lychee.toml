@@ -18,9 +18,14 @@ exclude = [
   '^https?://[^/]*\.local([:/]|$)',
   # Placeholder hosts in examples.
   '^https?://([^/]*\.)?example\.(com|org)',
+  # This repository's release tags. A release PR's CHANGELOG section links to
+  # the tag it is about to create, which exists only once the PR merges.
+  '^https://github\.com/openndx/openndx-core/(blob|tree)/v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?/',
+  '^https://github\.com/openndx/openndx-core/compare/v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?\.\.\.',
   # Pull requests, issues and commits on GitHub. They don't move once they
   # exist, and checking them on every pull request fails on GitHub's
-  # occasional 502s and 503s.
+  # occasional 502s and 503s. A release PR checks the ones its CHANGELOG
+  # section adds through the GitHub API (.github/scripts/check-changelog-links.sh).
   '^https://github\.com/[^/]+/[^/]+/(pull|issues|commit)/',
   # Links that redirect by design: the newest release, and the private
   # vulnerability report form, which needs a GitHub sign-in.

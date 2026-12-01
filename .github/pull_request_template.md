@@ -50,4 +50,4 @@ Any additional context, concerns, or notes for reviewers.
 
 ## Deployment Notes
 
-(If applicable, include any special deployment instructions or environment considerations)
+(If applicable, include any special deployment instructions or environment considerations. The release's CHANGELOG.md section is written from these notes.)

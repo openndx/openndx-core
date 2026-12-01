@@ -2,9 +2,10 @@
 # Copyright (c) 2026 Lanka Software Foundation
 
 # GoReleaser config for the ondx management CLI (cmd/ondx).
-# Run by the goreleaser job in .github/workflows/release.yml on v*.*.* tags; it
-# creates the GitHub Release, attaches the CLI archives, and updates the
-# Homebrew tap. Dry-run locally with: goreleaser release --snapshot --clean
+# Run by the goreleaser job in .github/workflows/release.yml on each release
+# tag; it creates the GitHub Release, attaches the CLI archives, and updates the
+# Homebrew tap. release.yml renders the release body and passes it with
+# --release-notes. Dry-run locally with: goreleaser release --snapshot --clean
 version: 2
 
 project_name: ondx
@@ -40,52 +41,19 @@ archives:
 checksum:
   name_template: checksums.txt
 
-changelog:
-  use: github-native
-
 release:
+  name_template: "OpenNDX {{ .Version }}"
   prerelease: auto
-  # Hand-written notes in a draft release created before the tag push are
-  # kept; the generated changelog and the footer are appended below them.
-  mode: append
-  footer: |
-    ## Docker images
-
-    This release includes Docker images for the maintained services and Consent Portal:
-
-    - **Portal Backend**: `ghcr.io/openndx/portal-backend:{{ .Version }}`
-    - **Policy Decision Point**: `ghcr.io/openndx/policy-decision-point:{{ .Version }}`
-    - **Consent Engine**: `ghcr.io/openndx/consent-engine:{{ .Version }}`
-    - **Orchestration Engine**: `ghcr.io/openndx/orchestration-engine:{{ .Version }}`
-    - **Consent Portal**: `ghcr.io/openndx/consent-portal:{{ .Version }}`
-
-    ```bash
-    docker pull ghcr.io/openndx/portal-backend:{{ .Version }}
-    docker pull ghcr.io/openndx/policy-decision-point:{{ .Version }}
-    docker pull ghcr.io/openndx/consent-engine:{{ .Version }}
-    docker pull ghcr.io/openndx/orchestration-engine:{{ .Version }}
-    docker pull ghcr.io/openndx/consent-portal:{{ .Version }}
-    ```
-
-    Admin and Member Portals are paused, unsupported prototypes and are excluded
-    from this release. Use the ondx CLI or Portal Backend API for management.
-    Previously published portal images are historical and unsupported.
-
-    ## ondx CLI
-
-    ```bash
-    # macOS / Linux
-    brew install openndx/tap/ondx
-    # or
-    curl -fsSL https://raw.githubusercontent.com/openndx/openndx-core/main/scripts/install.sh | sh
-    ```
-
-    ```powershell
-    # Windows
-    irm https://raw.githubusercontent.com/openndx/openndx-core/main/scripts/install.ps1 | iex
-    ```
-
-    Verify a download: `gh attestation verify <file> --repo openndx/openndx-core`
+  # The body comes whole from release.yml (--release-notes): the version's
+  # CHANGELOG.md section, the images, the install commands and GitHub's list of
+  # merged pull requests. A re-run rewrites the body and uploads the archives
+  # again.
+  mode: replace
+  replace_existing_artifacts: true
+  # Only the highest release is GitHub's latest release. release.yml sets
+  # IS_LATEST (.github/scripts/release-place.sh); a local snapshot build has
+  # none.
+  make_latest: '{{ envOrDefault "IS_LATEST" "true" }}'
 
 homebrew_casks:
   - name: ondx
@@ -99,9 +67,10 @@ homebrew_casks:
     directory: Casks
     homepage: https://github.com/openndx/openndx-core
     description: OpenNDX management CLI
-    # Skip the tap push for prereleases, and when TAP_TOKEN isn't configured so
-    # the rest of the release still goes out.
-    skip_upload: '{{ if or .Prerelease (eq (envOrDefault "TAP_TOKEN" "") "") }}true{{ end }}'
+    # Skip the tap push for prereleases and for any release that isn't the
+    # highest, which would downgrade the cask, and when TAP_TOKEN isn't
+    # configured so the rest of the release still goes out.
+    skip_upload: '{{ if or .Prerelease (ne (envOrDefault "IS_LATEST" "true") "true") (eq (envOrDefault "TAP_TOKEN" "") "") }}true{{ end }}'
     hooks:
       post:
         # The binaries aren't notarized; clear the quarantine flag so macOS

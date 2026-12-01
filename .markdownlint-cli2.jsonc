@@ -8,6 +8,9 @@
     // Paragraphs are kept on one line.
     "MD013": false,
 
+    // CHANGELOG.md repeats "Added", "Fixed", ... under every release.
+    "MD024": { "siblings_only": true },
+
     // Consecutive notes and GitHub alerts are separate blockquotes, which
     // GitHub renders as separate boxes.
     "MD028": false,
