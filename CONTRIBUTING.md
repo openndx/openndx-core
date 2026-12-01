@@ -267,6 +267,23 @@ When you open the pull request:
 - Fill in the [pull request template](.github/pull_request_template.md), which GitHub adds to the description when you open the pull request in the browser. Keep every section. Where a section does not apply, say so, for example: "Not applicable; no UI changes."
 - Under Related Issues, use `Closes #<n>` or `Fixes #<n>` to close the issue when the pull request is merged, or `Related to #<n>` to link it without closing it.
 - Under Deployment Notes, say what someone who runs OpenNDX must do because of the change, such as setting a new or renamed configuration key, updating a database schema or changing the identity provider, or say that there is nothing. The release's `CHANGELOG.md` section is written from these notes, so leave `CHANGELOG.md` alone: only a release pull request changes it.
+- Give it a [release-notes label](#release-notes-labels).
+
+### Release-Notes Labels
+
+Each release's notes end with GitHub's list of the pull requests merged since the previous release, grouped by label as [`.github/release.yml`](.github/release.yml) sets out. Every pull request needs one of these labels:
+
+| Label              | Section of the release notes                                                                                                     |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `breaking change`  | Breaking changes. Add it next to another label whenever people who run OpenNDX must act.                                         |
+| `Type/New Feature` | New features                                                                                                                     |
+| `Type/Improvement` | Improvements                                                                                                                     |
+| `Type/Bug`         | Bug fixes                                                                                                                        |
+| `Type/Docs`        | Documentation                                                                                                                    |
+| `Type/Task`        | Other changes                                                                                                                    |
+| `skip-changelog`   | Left out: CI, tests, refactoring and anything else that people who run OpenNDX won't notice. Not allowed with `breaking change`. |
+
+A title of type `feat`, `fix` or `docs` gets its label for you, and so does a breaking change marked with `!`. Pull requests opened by bots and agents get `skip-changelog`, which a maintainer can remove to list one.
 
 ### Checks
 
@@ -281,6 +298,8 @@ The integration tests run when a pull request changes the Orchestration Engine, 
 The Docs CI workflow runs `make mdlint`, `make linkcheck` and `make prose` when a pull request changes a Markdown file or a docs check setting. The prose check lists Vale's findings without failing; add a word it doesn't know to [`.github/styles/config/vocabularies/OpenNDX/accept.txt`](.github/styles/config/vocabularies/OpenNDX/accept.txt).
 
 A TruffleHog secret scan and the [license header check](#license-headers) run on every pull request, and CodeRabbit, an automated reviewer, also comments on pull requests.
+
+The PR Labels workflow labels each pull request from its title and author, then fails the **Release notes label** check until the pull request has a [release-notes label](#release-notes-labels).
 
 The Version Check workflow also runs on every pull request. A pull request that changes `version.txt` is a release pull request, and its **Release version** check runs the checks that the release makes (see the [Release Guide](docs/RELEASE.md)). Any other pull request passes at once, unless it changes `CHANGELOG.md`, which only a release pull request may change.
 
