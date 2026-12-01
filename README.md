@@ -39,37 +39,18 @@ flowchart LR
     Operator[Operators and member staff] --> CLI[ondx CLI]
     CLI --> PB[Portal Backend]
     PB -->|field policies, access grants| PDP
-    PB -->|application clients| IDP[ThunderID]
-    CP -.->|sign in| IDP
-    CLI -.->|sign in| IDP
-    Consumer -.->|client credentials| IDP
-    OE -.->|verify tokens| IDP
-    CE -.->|verify tokens| IDP
-    PB -.->|verify tokens| IDP
-    OE -.->|audit records, OTLP| OT[OpenTelemetry backend]
-    PB -.->|audit records, OTLP| OT
 ```
 
-The Policy Decision Point, Consent Engine and Portal Backend each keep their own PostgreSQL database; the Orchestration Engine has none. Detail for every component is in its README, linked below.
+| Component                   | Role                                                        | Docs                                                   |
+| --------------------------- | ----------------------------------------------------------- | ------------------------------------------------------ |
+| Orchestration Engine (OE)   | Federated GraphQL gateway for data requests                 | [cmd/oe](cmd/oe/README.md)                             |
+| Policy Decision Point (PDP) | Field policies, access grants, access decisions             | [cmd/pdp](cmd/pdp/README.md)                           |
+| Consent Engine (CE)         | Consent lifecycle: request, approve, reject, expire, revoke | [cmd/ce](cmd/ce/README.md)                             |
+| Portal Backend (PB)         | Management API for members, schemas, applications           | [cmd/pb](cmd/pb/README.md)                             |
+| `ondx` CLI                  | Operator command line for the Portal Backend                | [cmd/ondx](cmd/ondx/README.md)                         |
+| Consent Portal              | Citizen app to approve or revoke consent                    | [portals/apps/consent](portals/apps/consent/README.md) |
 
-| Component                   | Role                                                                                                           | Port             | Docs                                                           |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------- | -------------------------------------------------------------- |
-| Orchestration Engine (OE)   | Federated GraphQL gateway for data requests                                                                    | 4000             | [cmd/oe](cmd/oe/README.md)                                     |
-| Policy Decision Point (PDP) | Field policies, access grants, access decisions                                                                | 8082             | [cmd/pdp](cmd/pdp/README.md)                                   |
-| Consent Engine (CE)         | Consent lifecycle: request, approve, reject, expire, revoke                                                    | 8081             | [cmd/ce](cmd/ce/README.md)                                     |
-| Portal Backend (PB)         | Management API for members, schemas, applications                                                              | 8083             | [cmd/pb](cmd/pb/README.md)                                     |
-| `ondx` CLI                  | Operator command line for the Portal Backend                                                                   | n/a              | [cmd/ondx](cmd/ondx/README.md)                                 |
-| Consent Portal              | Citizen app to approve or revoke consent                                                                       | 5173             | [portals/apps/consent](portals/apps/consent/README.md)         |
-| Admin Portal                | Unsupported prototype; development paused; excluded from release images                                        | n/a              | [portals/apps/admin](portals/apps/admin/README.md)             |
-| Member Portal               | Unsupported prototype; development paused; excluded from release images                                        | n/a              | [portals/apps/member](portals/apps/member/README.md)           |
-| ThunderID                   | Identity provider bundled for local use                                                                        | 8090             | [thunderid/](thunderid/README.md)                              |
-| OpenObserve                 | Optional local receiver for the OE's and PB's audit records, started by `make up OTEL=1` or `make deps OTEL=1` | 5080             | [Viewing audit records](CONTRIBUTING.md#viewing-audit-records) |
-| PostgreSQL                  | Databases for the services above                                                                               | 5432             | [init-db.sql](init-db.sql)                                     |
-| Mock providers              | Sample data providers for local use                                                                            | 9090, 9091, 8080 | [dev/](dev/README.md)                                          |
-
-Ports are the Docker Compose defaults. ThunderID's and the mock providers' ports are fixed; the others can be changed in `.env`, and [.env.example](.env.example) lists every variable that `compose.yml` reads.
-
-The Consent Portal is actively maintained. Admin and Member Portal source is retained for reference, with no committed fixes or compatibility guarantees, and both portals are excluded from release images and Compose. Manage the platform through `ondx` or the Portal Backend API.
+Consumers, citizens and operators sign in through the identity provider, ThunderID, whose tokens the services check. The [architecture page](docs/ARCHITECTURE.md) has the full picture: the identity provider and audit records, the databases, the local ports, the dependencies and the standards.
 
 ### How a data request flows
 
@@ -98,38 +79,9 @@ The [end-to-end walkthrough](dev/WALKTHROUGH.md) takes it from there: mock provi
 
 The [Helm chart](deploy/helm/openndx/README.md) installs the four services and the Consent Portal on Kubernetes, from the container images that each release publishes as `ghcr.io/openndx/<service>`. PostgreSQL, ThunderID, the data providers and the OpenTelemetry endpoint that receives audit records run outside the chart; its README lists what each needs. The [releases page](https://github.com/openndx/openndx-core/releases) lists each release's images, and the `ondx` CLI [installs](cmd/ondx/README.md#install) with Homebrew, an install script or `go install`.
 
-## Dependencies
-
-| Dependency                                                                       | Used for                                                                                                                                                                  | License            |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| [PostgreSQL](https://www.postgresql.org/)                                        | The databases of the Policy Decision Point, Consent Engine and Portal Backend                                                                                             | PostgreSQL License |
-| [ThunderID](https://github.com/thunder-id/thunderid)                             | Identity provider. It issues the tokens that the Orchestration Engine, Consent Engine and Portal Backend check, and the Portal Backend creates application clients in it. | Apache-2.0         |
-| [OpenNSW/core](https://github.com/OpenNSW/core)                                  | Shared Go libraries, for example for configuration, databases and CORS                                                                                                    | Apache-2.0         |
-| [OpenTelemetry](https://opentelemetry.io/)                                       | Exporting the Orchestration Engine's and Portal Backend's audit records over OTLP, through `OpenNSW/core/telemetry`                                                       | Apache-2.0         |
-| [OpenObserve](https://github.com/openobserve/openobserve) (optional, local only) | Receives audit records and other telemetry under `make up OTEL=1` or `make deps OTEL=1`                                                                                   | AGPL-3.0           |
-
-The Go and Node.js libraries are listed in [go.mod](go.mod) and [portals/apps/consent/package.json](portals/apps/consent/package.json).
-
-## Standards
-
-- [GraphQL](https://spec.graphql.org/) for consumer queries, and [GraphQL over HTTP](https://http-spec.graphql.org/draft/) for the calls to providers.
-- [OAuth 2.0](https://www.rfc-editor.org/rfc/rfc6749.html) access tokens: the client credentials grant for data consumers, and the authorization code grant with [PKCE](https://www.rfc-editor.org/rfc/rfc7636.html) for the Consent Portal and `ondx`.
-- [JSON Web Tokens](https://www.rfc-editor.org/rfc/rfc7519.html), verified with the identity provider's [JSON Web Key Set](https://www.rfc-editor.org/rfc/rfc7517.html).
-- [OpenAPI 3.0](https://spec.openapis.org/oas/v3.0.3) descriptions of the services' HTTP APIs, in each `cmd/<service>/openapi.yaml`.
-
-## Exporting data
-
-OpenNDX doesn't keep the data that consumers request: the Orchestration Engine has no database, and its [audit records](internal/audit/README.md) hold the fields requested and the data owner's ID, not the query text or the values in the providers' `data`. The platform's own records can be exported as JSON:
-
-- members, schemas and applications, with the `--json` option of the `ondx` `list` and `get` commands, or through the [Portal Backend API](cmd/pb/README.md);
-- field policies and access grants, from the Policy Decision Point at `GET /api/v1/policy/fields` and `GET /api/v1/policy/grants` ([API](cmd/pdp/README.md)).
-
 ## Documentation
 
-- **Tutorial:** the [end-to-end walkthrough](dev/WALKTHROUGH.md), which runs the platform with the [mock providers](dev/README.md).
-- **How-to guides:** [add a data provider](cmd/oe/PROVIDER_CONFIGURATION.md), [deploy with Helm](deploy/helm/openndx/README.md), [make a release](docs/RELEASE.md).
-- **Reference:** each component's README, linked from the [table above](#architecture), with its configuration and `openapi.yaml`; the [policy model](cmd/pdp/POLICY_MODEL.md), the [consent lifecycle](cmd/ce/CONSENT_LIFECYCLE.md) and the [Portal Backend's authorization](cmd/pb/AUTHORIZATION.md); the [audit records](internal/audit/README.md); the [`ondx` CLI](cmd/ondx/README.md).
-- **Contributor and ops references:** [integration tests](tests/integration/README.md), [Consent Engine metrics](cmd/ce/README.md#metrics), [viewing audit records](CONTRIBUTING.md#viewing-audit-records)
+The [documentation index](docs/README.md) lists every guide and reference, grouped by what you want to do. If you're new, start with the [end-to-end walkthrough](dev/WALKTHROUGH.md).
 
 ## Get help
 
