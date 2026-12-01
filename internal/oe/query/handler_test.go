@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Lanka Software Foundation
 
-package federator
+package query
 
 import (
 	"bytes"
@@ -30,14 +30,14 @@ const (
 	testKid      = "test-kid"
 )
 
-// stubFederator is a QueryFederator that records the consumer it was called for.
-type stubFederator struct {
+// stubService is an Answerer that records the consumer it was called for.
+type stubService struct {
 	called   bool
 	consumer *auth.ConsumerAssertion
 	panics   bool
 }
 
-func (s *stubFederator) FederateQuery(_ context.Context, _ graphql.Request, consumer *auth.ConsumerAssertion) graphql.Response {
+func (s *stubService) Answer(_ context.Context, consumer *auth.ConsumerAssertion, _ graphql.Request) graphql.Response {
 	s.called = true
 	s.consumer = consumer
 	if s.panics {
@@ -98,7 +98,7 @@ func (idp *testIdP) sign(t *testing.T, claims jwt.MapClaims) string {
 
 // authenticatedHandler returns Handler(f) behind internal/authn's middleware
 // for idp, the way cmd/oe/main.go registers it.
-func authenticatedHandler(t *testing.T, idp *testIdP, f QueryFederator) http.Handler {
+func authenticatedHandler(t *testing.T, idp *testIdP, a Answerer) http.Handler {
 	t.Helper()
 	manager, err := authn.NewManager(authn.Config{
 		JWKSURL:  idp.jwks.URL,
@@ -106,7 +106,7 @@ func authenticatedHandler(t *testing.T, idp *testIdP, f QueryFederator) http.Han
 		Audience: testAudience,
 	})
 	require.NoError(t, err)
-	return manager.RequireAuthMiddleware()(Handler(f))
+	return manager.RequireAuthMiddleware()(Handler(a))
 }
 
 func postGraphQL(h http.Handler, body []byte, token string) *httptest.ResponseRecorder {
@@ -124,49 +124,49 @@ func TestHandler(t *testing.T) {
 	body, err := json.Marshal(graphql.Request{Query: "{ hello }"})
 	require.NoError(t, err)
 
-	t.Run("federates the query for the token's client_id", func(t *testing.T) {
-		federator := &stubFederator{}
+	t.Run("answers the query for the token's client_id", func(t *testing.T) {
+		service := &stubService{}
 		claims := idp.claims("app-1")
 		claims["sub"] = "service-account-1"
 
-		w := postGraphQL(authenticatedHandler(t, idp, federator), body, idp.sign(t, claims))
+		w := postGraphQL(authenticatedHandler(t, idp, service), body, idp.sign(t, claims))
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
 		assert.JSONEq(t, `{"data":{"ok":true}}`, w.Body.String())
-		require.True(t, federator.called)
+		require.True(t, service.called)
 		assert.Equal(t, &auth.ConsumerAssertion{
 			ApplicationID: "app-1",
 			ClientID:      "app-1",
 			Subscriber:    "service-account-1",
-		}, federator.consumer)
+		}, service.consumer)
 	})
 
 	t.Run("rejects invalid JSON from an authenticated consumer", func(t *testing.T) {
-		federator := &stubFederator{}
+		service := &stubService{}
 
-		w := postGraphQL(authenticatedHandler(t, idp, federator), []byte("invalid-json"), idp.sign(t, idp.claims("app-1")))
+		w := postGraphQL(authenticatedHandler(t, idp, service), []byte("invalid-json"), idp.sign(t, idp.claims("app-1")))
 
 		assert.Equal(t, http.StatusBadRequest, w.Code)
-		assert.False(t, federator.called)
+		assert.False(t, service.called)
 	})
 
-	t.Run("answers a federator panic with a GraphQL error", func(t *testing.T) {
-		federator := &stubFederator{panics: true}
+	t.Run("answers a panic with a GraphQL error", func(t *testing.T) {
+		service := &stubService{panics: true}
 
-		w := postGraphQL(authenticatedHandler(t, idp, federator), body, idp.sign(t, idp.claims("app-1")))
+		w := postGraphQL(authenticatedHandler(t, idp, service), body, idp.sign(t, idp.claims("app-1")))
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.JSONEq(t, `{"data":null,"errors":[{"message":"Internal server error: boom"}]}`, w.Body.String())
 	})
 
 	t.Run("fails closed without a consumer in the context", func(t *testing.T) {
-		federator := &stubFederator{}
+		service := &stubService{}
 
-		w := postGraphQL(Handler(federator), body, "")
+		w := postGraphQL(Handler(service), body, "")
 
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
-		assert.False(t, federator.called)
+		assert.False(t, service.called)
 	})
 
 	unsigned, err := jwt.NewWithClaims(jwt.SigningMethodNone, idp.claims("app-1")).SignedString(jwt.UnsafeAllowNoneSignatureType)
@@ -204,12 +204,12 @@ func TestHandler(t *testing.T) {
 		}()),
 	} {
 		t.Run("rejects "+name, func(t *testing.T) {
-			federator := &stubFederator{}
+			service := &stubService{}
 
-			w := postGraphQL(authenticatedHandler(t, idp, federator), body, token)
+			w := postGraphQL(authenticatedHandler(t, idp, service), body, token)
 
 			assert.Equal(t, http.StatusUnauthorized, w.Code)
-			assert.False(t, federator.called, "unauthorized requests must not reach the federator")
+			assert.False(t, service.called, "unauthorized requests must not reach the service")
 		})
 	}
 }

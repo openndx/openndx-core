@@ -11,7 +11,6 @@ import (
 	"github.com/openndx/openndx-core/internal/oe/federator/operation"
 	"github.com/openndx/openndx-core/internal/oe/federator/schema"
 	"github.com/openndx/openndx-core/internal/oe/pkg/graphql"
-	"github.com/openndx/openndx-core/internal/oe/policy"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/vektah/gqlparser/v2/ast"
@@ -70,13 +69,13 @@ var planTestMappings = []*graphql.ArgMapping{
 }
 
 // planFor normalizes and plans query against planTestSchema.
-func planFor(t *testing.T, query string, variables map[string]any) (*operation.Operation, *plan) {
+func planFor(t *testing.T, query string, variables map[string]any) (*operation.Operation, *Plan) {
 	t.Helper()
 	return planWith(t, query, variables, planTestMappings)
 }
 
 // planWith is planFor with mappings in place of planTestMappings.
-func planWith(t *testing.T, query string, variables map[string]any, mappings []*graphql.ArgMapping) (*operation.Operation, *plan) {
+func planWith(t *testing.T, query string, variables map[string]any, mappings []*graphql.ArgMapping) (*operation.Operation, *Plan) {
 	t.Helper()
 	compiled, err := schema.Compile(planTestSchema)
 	require.NoError(t, err)
@@ -114,13 +113,13 @@ func TestBuildPlan(t *testing.T) {
 		assert.Equal(t, map[string]any{"ownerNic": "1"}, vehicleRegistry.variables)
 		assert.Equal(t, []string{"vehicle.list.data.registrationNumber", "vehicle.list.data.make", "vehicle.list.data.owner.name"}, vehicleRegistry.fields)
 
-		assert.Equal(t, []policy.RequiredField{
+		assert.Equal(t, []ProviderField{
 			{SchemaID: "identity-registry-v1", FieldName: "person.fullName"},
 			{SchemaID: "identity-registry-v1", FieldName: "person.tags"},
 			{SchemaID: "vehicle-registry-v1", FieldName: "vehicle.list.data.registrationNumber"},
 			{SchemaID: "vehicle-registry-v1", FieldName: "vehicle.list.data.make"},
 			{SchemaID: "vehicle-registry-v1", FieldName: "vehicle.list.data.owner.name"},
-		}, p.requiredFields(), "only leaves are authorized, not the list container")
+		}, p.RequiredFields(), "only leaves are authorized, not the list container")
 	})
 
 	t.Run("shares a fetch between aliases with the same arguments", func(t *testing.T) {
@@ -128,10 +127,10 @@ func TestBuildPlan(t *testing.T) {
 
 		require.Len(t, p.fetches, 1)
 		assert.Equal(t, `query Queryidentity_registry_v1 ($nic: String!) { person(nic: $nic) { fullName tags } }`, compact(p.fetches[0].query))
-		assert.Equal(t, []policy.RequiredField{
+		assert.Equal(t, []ProviderField{
 			{SchemaID: "identity-registry-v1", FieldName: "person.fullName"},
 			{SchemaID: "identity-registry-v1", FieldName: "person.tags"},
-		}, p.requiredFields(), "a provider field read twice is authorized once")
+		}, p.RequiredFields(), "a provider field read twice is authorized once")
 	})
 
 	t.Run("splits fetches when aliases map different argument values", func(t *testing.T) {

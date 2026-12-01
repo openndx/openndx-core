@@ -19,9 +19,21 @@ type fetchResult struct {
 	err      error
 }
 
-// execute runs fetches concurrently and returns their results when all have
+// Execute runs the fetches of plan, which Prepare made, and merges their results
+// into the consumer response. The provider calls are audited as made for appID.
+// A plan without fetches is rejected.
+func (f *Federator) Execute(ctx context.Context, appID string, plan *Plan) graphql.Response {
+	if len(plan.fetches) == 0 {
+		slog.InfoContext(ctx, "No valid service queries found in the request")
+		return createErrorResponse("No valid service queries found in the request", nil)
+	}
+	results := f.fetchAll(ctx, appID, plan.fetches)
+	return merge(plan.op, plan, results)
+}
+
+// fetchAll runs fetches concurrently and returns their results when all have
 // finished. Each provider call is audited.
-func (f *Federator) execute(ctx context.Context, appID string, fetches []*fetch) map[*fetch]fetchResult {
+func (f *Federator) fetchAll(ctx context.Context, appID string, fetches []*fetch) map[*fetch]fetchResult {
 	results := make(map[*fetch]fetchResult, len(fetches))
 	var mu sync.Mutex
 	var wg sync.WaitGroup

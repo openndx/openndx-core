@@ -24,6 +24,7 @@ import (
 	"github.com/openndx/openndx-core/internal/oe/middleware"
 	"github.com/openndx/openndx-core/internal/oe/policy"
 	"github.com/openndx/openndx-core/internal/oe/provider"
+	"github.com/openndx/openndx-core/internal/oe/query"
 	"github.com/openndx/openndx-core/internal/utils"
 )
 
@@ -87,34 +88,15 @@ func run() error {
 		return fmt.Errorf("initialize authentication: %w", err)
 	}
 
-	providers, err := provider.NewRegistry(config.Providers...)
+	auditor := middleware.NewAuditor(auditSink, config.Audit.ActorType, config.Audit.ActorID)
+	queryService, err := newQueryService(config, consumerSchema, auditor)
 	if err != nil {
-		return fmt.Errorf("invalid provider configuration: %w", err)
-	}
-
-	deps := federator.Deps{
-		Providers: federator.ProviderLookup(providers.Get),
-		Schemas:   consumerSchema,
-		Auditor:   middleware.NewAuditor(auditSink, config.Audit.ActorType, config.Audit.ActorID),
-	}
-	if config.PDP.URL != "" {
-		deps.Policy = policy.NewPdpClient(config.PDP.URL)
-	}
-	if config.ConsentEngine.URL != "" {
-		deps.Consent = consent.NewCEServiceClient(config.ConsentEngine.URL)
-	}
-
-	federationObject, err := federator.New(deps, federator.Options{
-		OwnerIDArgName: config.ConsentEngine.OwnerIDArgName,
-		ArgMapping:     config.ArgMappings,
-	})
-	if err != nil {
-		return fmt.Errorf("initialize federator: %w", err)
+		return err
 	}
 
 	mux := http.NewServeMux()
 	// Consumer endpoint: requires a token the IdP issued for OE's audience.
-	mux.Handle("POST /public/graphql", authnManager.RequireAuthMiddleware()(federator.Handler(federationObject)))
+	mux.Handle("POST /public/graphql", authnManager.RequireAuthMiddleware()(query.Handler(queryService)))
 	mux.Handle("GET /health", utils.HealthHandler("orchestration-engine"))
 
 	httpServer := utils.CreateServer(&utils.ServerConfig{
@@ -129,4 +111,47 @@ func run() error {
 		return fmt.Errorf("server failed: %w", err)
 	}
 	return nil
+}
+
+// newQueryService composes the service that answers consumer queries: the
+// federator over the configured providers, the PDP's policy and the Consent
+// Engine, each recording its own audit events with auditor. With pdp.url empty
+// every field is allowed and no consent is asked; with consentEngine.url empty a
+// query that needs consent is rejected.
+func newQueryService(config *Config, schemas federator.SchemaSource, auditor *middleware.Auditor) (*query.Service, error) {
+	providers, err := provider.NewRegistry(config.Providers...)
+	if err != nil {
+		return nil, fmt.Errorf("invalid provider configuration: %w", err)
+	}
+
+	federationObject, err := federator.New(federator.Deps{
+		Providers: federator.ProviderLookup(providers.Get),
+		Schemas:   schemas,
+		Auditor:   auditor,
+	}, federator.Options{
+		ArgMapping: config.ArgMappings,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("initialize federator: %w", err)
+	}
+
+	var decider query.Policy = policy.AllowAll{}
+	if config.PDP.URL != "" {
+		decider = policy.NewService(policy.NewPdpClient(config.PDP.URL), auditor)
+	}
+
+	var obtainer query.Consent = consent.NotConfigured{}
+	if config.ConsentEngine.URL != "" {
+		consentService, err := consent.NewService(consent.NewCEServiceClient(config.ConsentEngine.URL), config.ConsentEngine.OwnerIDArgName, auditor)
+		if err != nil {
+			return nil, fmt.Errorf("initialize consent: %w", err)
+		}
+		obtainer = consentService
+	}
+
+	queryService, err := query.NewService(federationObject, decider, obtainer, auditor)
+	if err != nil {
+		return nil, fmt.Errorf("initialize query service: %w", err)
+	}
+	return queryService, nil
 }

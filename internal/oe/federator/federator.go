@@ -8,9 +8,6 @@ import (
 	stderrors "errors"
 	"log/slog"
 
-	"github.com/google/uuid"
-	"github.com/openndx/openndx-core/internal/monitoring"
-	"github.com/openndx/openndx-core/internal/oe/auth"
 	"github.com/openndx/openndx-core/internal/oe/federator/operation"
 	"github.com/openndx/openndx-core/internal/oe/internals/errors"
 	"github.com/openndx/openndx-core/internal/oe/pkg/graphql"
@@ -19,6 +16,8 @@ import (
 )
 
 // Federator splits consumer queries across providers and merges their responses.
+// Prepare plans a query and Execute runs the plan. Whether the consumer may read
+// what a plan reads is decided between the two, outside the Federator.
 // Build one with New.
 type Federator struct {
 	deps Deps
@@ -50,29 +49,20 @@ func createErrorResponseWithCode(message string, code string) graphql.Response {
 	})
 }
 
-// FederateQuery takes a raw GraphQL query, splits it into sub-queries for each service,
-// sends them to the respective providers, and merges the responses.
-func (f *Federator) FederateQuery(ctx context.Context, request graphql.Request, consumerInfo *auth.ConsumerAssertion) graphql.Response {
-	// Ensure traceID is in context (should already be set by monitoring.TraceIDMiddleware, but ensure it)
-	traceID := monitoring.GetTraceIDFromContext(ctx)
-	if traceID == "" {
-		traceID = uuid.New().String()
-		ctx = monitoring.WithTraceID(ctx, traceID)
-	}
-
-	appID := consumerInfo.ApplicationID
-	ctx = f.deps.Auditor.RequestReceived(ctx, appID, request.Query)
-
+// Prepare parses the request's query, validates it against the active schema,
+// normalizes it and plans the provider fetches that answer it. When the query
+// can't be planned, it returns the error response to send instead of a plan.
+func (f *Federator) Prepare(ctx context.Context, request graphql.Request) (*Plan, *graphql.Response) {
 	query, invalid := parseQuery(request.Query)
 	if invalid != nil {
 		slog.InfoContext(ctx, "Failed to parse query", "errors", invalid.Errors)
-		return *invalid
+		return nil, invalid
 	}
 
 	compiled, err := f.deps.Schemas.Active(ctx)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to load the active schema", "Error", err)
-		return graphql.Response{
+		return nil, &graphql.Response{
 			Data: nil,
 			Errors: []interface{}{
 				&graphql.JSONError{
@@ -84,44 +74,35 @@ func (f *Federator) FederateQuery(ctx context.Context, request graphql.Request, 
 
 	if invalid := validateQuery(compiled.Schema, query); invalid != nil {
 		slog.InfoContext(ctx, "Query failed validation against the schema", "errors", invalid.Errors)
-		return *invalid
+		return nil, invalid
 	}
 
 	op, err := operation.Build(compiled, query, request.OperationName, request.Variables)
 	if err != nil {
 		slog.InfoContext(ctx, "Failed to normalize query", "Error", err)
-		return operationErrorResponse(err)
+		return nil, operationErrorResponse(err)
 	}
 
-	queryPlan, err := buildPlan(op, f.opts.ArgMapping, f.targetTypes)
+	plan, err := buildPlan(op, f.opts.ArgMapping, f.targetTypes)
 	if err != nil {
 		slog.InfoContext(ctx, "Failed to plan query", "Error", err)
-		return createErrorResponseWithCode(err.Error(), errors.CodeBadRequest)
+		resp := createErrorResponseWithCode(err.Error(), errors.CodeBadRequest)
+		return nil, &resp
 	}
-
-	ctx, denied := f.authorizeAccess(ctx, appID, op, queryPlan.requiredFields())
-	if denied != nil {
-		return *denied
-	}
-
-	if len(queryPlan.fetches) == 0 {
-		slog.InfoContext(ctx, "No valid service queries found in the request")
-		return createErrorResponse("No valid service queries found in the request", nil)
-	}
-
-	results := f.execute(ctx, appID, queryPlan.fetches)
-	return merge(op, queryPlan, results)
+	return plan, nil
 }
 
 // operationErrorResponse reports an error from normalizing a validated query.
-func operationErrorResponse(err error) graphql.Response {
+func operationErrorResponse(err error) *graphql.Response {
 	var gqlErr *gqlerror.Error
+	var resp graphql.Response
 	switch {
 	case stderrors.As(err, &gqlErr):
-		return *invalidQueryResponse(gqlerror.List{gqlErr})
+		return invalidQueryResponse(gqlerror.List{gqlErr})
 	case stderrors.Is(err, operation.ErrUnsupportedOperation):
-		return createErrorResponse("Only query operation is supported", nil)
+		resp = createErrorResponse("Only query operation is supported", nil)
 	default:
-		return createErrorResponseWithCode(err.Error(), errors.CodeBadRequest)
+		resp = createErrorResponseWithCode(err.Error(), errors.CodeBadRequest)
 	}
+	return &resp
 }
