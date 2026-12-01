@@ -113,7 +113,7 @@ const ConsentListPage: React.FC = () => {
     `px-4 py-2 text-sm font-medium rounded-md transition-colors ${filter === tab ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4 relative">
+    <div className="min-h-screen pb-12 bg-gradient-to-br from-blue-50 to-indigo-100 p-4 relative">
       <UserHeader userName={userName} onSignIn={() => auth.signinRedirect()} onSignOut={() => auth.signoutRedirect()} />
       <div className="max-w-4xl mx-auto py-8 pt-20">
         <div className="bg-white rounded-lg shadow-lg overflow-hidden">

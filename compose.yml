@@ -183,6 +183,8 @@ services:
       # portals/, not portals/apps/consent/.
       context: ./portals
       dockerfile: apps/consent/Dockerfile
+      args:
+        BUILD_VERSION: ${BUILD_VERSION:-dev}
     container_name: consent-portal-${ENVIRONMENT:-local}
     ports:
       - "${CONSENT_PORTAL_PORT:-5173}:80"

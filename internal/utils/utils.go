@@ -63,12 +63,15 @@ func RespondWithSuccess(w http.ResponseWriter, statusCode int, data interface{})
 	RespondWithJSON(w, statusCode, data)
 }
 
-// HealthHandler creates a health check handler
-func HealthHandler(serviceName string) http.HandlerFunc {
+// HealthHandler creates a liveness check handler that reports the service's
+// name and the version it was built as: the release version in a release
+// image, set at build time (BUILD_VERSION in the Dockerfiles).
+func HealthHandler(serviceName, version string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		response := map[string]string{
 			"service": serviceName,
 			"status":  "healthy",
+			"version": version,
 		}
 		RespondWithJSON(w, http.StatusOK, response)
 	}

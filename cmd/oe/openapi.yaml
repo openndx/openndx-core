@@ -39,9 +39,13 @@ paths:
                     type: string
                   status:
                     type: string
+                  version:
+                    type: string
+                    description: "The version the service was built as: the release version, such as 0.8.0, in a release image."
                 example:
                   service: orchestration-engine
                   status: healthy
+                  version: "0.8.0"
 
 tags:
   - name: Health

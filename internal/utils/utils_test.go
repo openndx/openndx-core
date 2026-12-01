@@ -45,3 +45,17 @@ func TestRespondWithServiceError(t *testing.T) {
 		})
 	}
 }
+
+func TestHealthHandler(t *testing.T) {
+	w := httptest.NewRecorder()
+	HealthHandler("policy-decision-point", "0.8.0")(w, httptest.NewRequest(http.MethodGet, "/health", nil))
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	var body map[string]string
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, map[string]string{
+		"service": "policy-decision-point",
+		"status":  "healthy",
+		"version": "0.8.0",
+	}, body)
+}

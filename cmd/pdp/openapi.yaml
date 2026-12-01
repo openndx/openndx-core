@@ -42,6 +42,10 @@ paths:
                   status:
                     type: string
                     example: healthy
+                  version:
+                    type: string
+                    description: "The version the service was built as: the release version, such as 0.8.0, in a release image."
+                    example: "0.8.0"
   /api/v1/policy/decide:
     post:
       summary: Make Policy Decision

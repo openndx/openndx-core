@@ -14,7 +14,7 @@ const SuccessPage: React.FC = () => {
   const userName = user?.given_name || user?.name || user?.email || user?.preferred_username || user?.sub || 'User';
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 to-emerald-100 flex items-center justify-center p-4 relative">
+    <div className="min-h-screen pb-12 bg-gradient-to-br from-green-50 to-emerald-100 flex items-center justify-center p-4 relative">
       {auth.isAuthenticated && <UserHeader userName={userName} onSignIn={() => auth.signinRedirect()} onSignOut={() => auth.signoutRedirect()} />}
       <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-6 text-center">
         <CheckCircle className="h-12 w-12 text-green-500 mx-auto mb-4" />

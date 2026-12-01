@@ -23,6 +23,11 @@ RUN pnpm install --frozen-lockfile --filter consent-portal...
 # Copy consent-portal's source code
 COPY apps/consent ./apps/consent
 
+# The version the footer shows: the release version in a release image, the
+# commit in an image built from main, and "dev" otherwise.
+ARG BUILD_VERSION=dev
+ENV VITE_APP_VERSION=$BUILD_VERSION
+
 # Build the application (config is injected at runtime, not build time)
 RUN pnpm --filter consent-portal run build
 

@@ -20,7 +20,7 @@ const ConsentPage: React.FC = () => {
   // 1. Loading State
   if (isAuthLoading || isFetchingConsent) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center relative">
+      <div className="min-h-screen pb-12 bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center relative">
         {isAuthenticated && <UserHeader userName={userName} onSignIn={() => signinRedirect()} onSignOut={() => signoutRedirect()} />}
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
@@ -39,7 +39,7 @@ const ConsentPage: React.FC = () => {
   // 2. Not Authenticated State
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
+      <div className="min-h-screen pb-12 bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white rounded-lg shadow-lg overflow-hidden">
           <div className="bg-indigo-600 text-white p-6 text-center">
             <Shield className="h-12 w-12 mx-auto mb-2" />
@@ -67,7 +67,7 @@ const ConsentPage: React.FC = () => {
   // but as a fallback/landing state if ID is purely missing from URL and Storage:
   if (!consentRecord) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
+      <div className="min-h-screen pb-12 bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
         {isAuthenticated && <UserHeader userName={userName} onSignIn={() => signinRedirect()} onSignOut={() => signoutRedirect()} />}
         <div className="bg-white p-8 rounded-lg shadow text-center text-gray-600">
           {consentId ? 'Unable to load consent record.' : 'No consent request ID found.'}
@@ -78,7 +78,7 @@ const ConsentPage: React.FC = () => {
 
   // 4. Main Consent UI
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4 relative">
+    <div className="min-h-screen pb-12 bg-gradient-to-br from-blue-50 to-indigo-100 p-4 relative">
       <UserHeader userName={userName} onSignIn={() => signinRedirect()} onSignOut={() => signoutRedirect()} />
       <div className="max-w-2xl mx-auto py-8">
         <div className="bg-white rounded-lg shadow-lg overflow-hidden">

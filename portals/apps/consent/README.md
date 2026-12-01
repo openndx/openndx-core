@@ -63,6 +63,8 @@ The portal reads `window.configs`, filled in at **runtime** from `config.js` (lo
 
 All but `idpScope` are required; the app stops with an error naming the missing keys. Compose values (all pointing at `localhost`, because the browser fetches them) are in [compose.yml](../../../compose.yml).
 
+The footer shows the version the image was built as, which can't be changed at runtime: the `BUILD_VERSION` build argument, compiled into the app as `VITE_APP_VERSION`. A release image carries the release version, an image built from `main` its commit, and a local Docker build `dev`. `pnpm dev` shows none.
+
 ## Backend API
 
 Every call sends `Authorization: Bearer <access token>` to the Consent Engine:
