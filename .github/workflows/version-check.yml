@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
+# A PR that changes version.txt is a release PR: merging it tags and releases
+# that version (auto-tag.yml). This runs the release's own checks in review, so
+# a bad release PR fails here rather than after the merge. PRs that leave
+# version.txt alone pass at once, so this can be a required check.
+#
+# CHANGELOG.md is written only by a release PR, so a PR that changes it
+# without version.txt fails, and a release PR changes nothing but the two. A
+# release PR's CHANGELOG section must link only merged pull requests, and
+# issues and commits that exist. Closed PRs are skipped, so editing a merged
+# PR's description starts nothing.
+name: Version Check
+
+on:
+  pull_request:
+    branches: [main]
+    # `edited` checks a PR again when its base branch changes.
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Release version
+    if: github.event.pull_request.state == 'open'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the base branch, its tags, and history for release-notes.sh
+          persist-credentials: false
+
+      # HEAD is GitHub's merge of the PR into its base branch, so HEAD^ is the
+      # base it was merged with: the base release-notes.sh compares against.
+      - name: Check the release
+        env:
+          # check-changelog-links.sh looks the section's links up with gh.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BASE="HEAD^"
+          if git diff --quiet "$BASE" HEAD -- version.txt; then
+            if ! git diff --quiet "$BASE" HEAD -- CHANGELOG.md; then
+              echo "::error file=CHANGELOG.md::CHANGELOG.md changes only in a release PR, together with version.txt. Put the note for deployers in this PR's Deployment Notes; the release's CHANGELOG section is written from them."
+              exit 1
+            fi
+            echo "version.txt is unchanged, so this is not a release PR."
+            exit 0
+          fi
+
+          OTHERS=$(git diff --name-only "$BASE" HEAD | { grep -vxE 'version\.txt|CHANGELOG\.md' || true; } | paste -sd ' ' -)
+          if [ -n "$OTHERS" ]; then
+            echo "::error file=version.txt::A release PR changes only version.txt and CHANGELOG.md, but this one also changes: ${OTHERS}. Move those changes to a PR of their own."
+            exit 1
+          fi
+
+          # version.txt holds the tag name (v1.2.3); the CHANGELOG heading is 1.2.3.
+          TAG=$(tr -d '[:space:]' < version.txt)
+          PREVIOUS=$(git show "${BASE}:version.txt" 2>/dev/null | tr -d '[:space:]' || true)
+          if [ -z "$PREVIOUS" ]; then
+            # The base has no version.txt yet, so this PR adds it: compare with
+            # the highest release in the base's history instead.
+            PREVIOUS=$(git tag --merged "$BASE" --list 'v*' | bash .github/scripts/highest-version.sh)
+          fi
+          echo "Release PR: ${PREVIOUS:-no previous version} -> ${TAG}"
+
+          if ! { bash .github/scripts/check-version.sh "$TAG" "$PREVIOUS" && \
+                 bash .github/scripts/release-notes.sh "${TAG#v}" > /dev/null; } 2> "$RUNNER_TEMP/error.txt"; then
+            echo "::error file=version.txt::$(tr '\n' ' ' < "$RUNNER_TEMP/error.txt")"
+            exit 1
+          fi
+          if ! bash .github/scripts/check-changelog-links.sh "${TAG#v}" 2> "$RUNNER_TEMP/error.txt"; then
+            echo "::error file=CHANGELOG.md::$(tr '\n' ' ' < "$RUNNER_TEMP/error.txt")"
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null; then
+            echo "::error file=version.txt::${TAG} is already released. Raise version.txt."
+            exit 1
+          fi
+          echo "Merging this PR tags ${TAG} and releases it."
