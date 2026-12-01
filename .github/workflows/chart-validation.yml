@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
+# Checks that the Helm chart packages, lints and renders the way release.yml
+# releases it, on pull requests that change the chart; otherwise the check is
+# skipped. It publishes nothing: release.yml publishes the chart with each
+# release. A chart that fails to package or render is caught in review rather
+# than at the next release.
+name: Chart Validation
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CHART_NAME: openndx
+  CHART_DIR: deploy/helm/openndx
+  CI_VALUES: deploy/helm/ci-values.yaml
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Lists the files this pull request changes, and reports whether any is one
+  # this workflow checks. The job below skips only when this job succeeds and
+  # finds none; if it fails, it runs.
+  # ---------------------------------------------------------------------------
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.match.outputs.run }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Match changed files
+        id: match
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PATTERN: '^deploy/helm/|^cmd/oe/schema\.graphql$|^\.github/workflows/chart-validation\.yml$'
+        run: |
+          # A manual run has no pull request to compare, so it checks the chart.
+          if [ -z "$BASE" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # --no-renames lists both paths of a rename, so a file moved out of a
+          # watched path still counts as a change to it.
+          FILES=$(git diff --no-renames --name-only "$BASE...$HEAD")
+          if grep -qE "$PATTERN" <<< "$FILES"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "None of the changed files is one this workflow checks, so its job is skipped."
+          fi
+
+  validate-chart:
+    name: Lint, Render & Package Helm Chart
+    runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v5
+        with:
+          version: v3.16.2
+
+      # Packaged the way release.yml packages it, with a throwaway version as
+      # both version and appVersion, so the steps below check the chart as
+      # released, including the image tags defaulting to the appVersion.
+      - name: Package chart
+        env:
+          VERSION: 0.0.0-ci.${{ github.run_number }}
+        run: |
+          helm package "$CHART_DIR" --version "$VERSION" --app-version "$VERSION" --destination "$RUNNER_TEMP/chart"
+
+      - name: Lint chart
+        run: |
+          helm lint "$RUNNER_TEMP"/chart/"$CHART_NAME"-*.tgz -f "$CI_VALUES" \
+            --set-file 'orchestrationEngine.configFiles.schema\.graphql=cmd/oe/schema.graphql'
+
+      # helm lint doesn't fail on a template that fails to render; helm
+      # template does, as an install would.
+      - name: Render chart
+        run: |
+          helm template "$CHART_NAME" "$RUNNER_TEMP"/chart/"$CHART_NAME"-*.tgz -f "$CI_VALUES" \
+            --set-file 'orchestrationEngine.configFiles.schema\.graphql=cmd/oe/schema.graphql' > /dev/null

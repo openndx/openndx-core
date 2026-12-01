@@ -154,6 +154,7 @@ The chart ships no URLs for the deployment's public addresses or for anything it
 | `consentPortal.config.consentEngineURL`                              | The Consent Engine's public API (`.../api/v1`), called from the browser. Derived from the Consent Engine's ingress.                                |
 | `consentPortal.config.idpSignInRedirectURL`, `idpSignOutRedirectURL` | Where ThunderID returns after sign-in and sign-out. Derived from the Consent Portal's ingress.                                                     |
 | `networkPolicy.ingressFrom`                                          | Where the ingress controller's pods run. Required while any ingress is enabled (see [Network policies](#network-policies)).                        |
+| `<service>.image.tag`                                                | Only for the chart in a checkout, which has no release version to default the tags to (see [Install from a checkout](#install-from-a-checkout)).   |
 
 A derived URL is the first host of that service's ingress, with `https` when the host is listed under the ingress's `tls`, and `http` otherwise. It is only derived when that service is enabled and its ingress is turned on; otherwise, set the value itself. A value you set always wins.
 
@@ -264,10 +265,12 @@ Each component runs `replicaCount` pods (default 1). To scale one on CPU instead
 
 ## Usage
 
+Each OpenNDX release publishes this chart at the release's version, as `oci://ghcr.io/openndx/charts/openndx`. Chart X.Y.Z deploys the X.Y.Z images unless an `image.tag` says otherwise. The [releases page](https://github.com/openndx/openndx-core/releases) lists the versions.
+
 ### Deploy the full OpenNDX stack
 
 ```bash
-helm upgrade --install openndx ./deploy/helm/openndx \
+helm upgrade --install openndx oci://ghcr.io/openndx/charts/openndx --version <version> \
   --namespace openndx --create-namespace \
   -f my-values.yaml \
   --set-file 'orchestrationEngine.configFiles.schema\.graphql=schema.graphql'
@@ -278,7 +281,7 @@ helm upgrade --install openndx ./deploy/helm/openndx \
 With the PDP and Consent Engine disabled, set the Orchestration Engine's `pdp.url` to `""` so it skips policy and consent checks; the chart then needs no `consentEngine.url`. The Portal Backend requires a PDP, so it is disabled too. It still needs the IdP URL, the consumer schema and, to return any data, its providers:
 
 ```bash
-helm upgrade --install openndx ./deploy/helm/openndx \
+helm upgrade --install openndx oci://ghcr.io/openndx/charts/openndx --version <version> \
   --namespace openndx --create-namespace \
   -f my-providers.yaml \
   --set global.idpPublicURL=https://idp.example.org \
@@ -290,13 +293,27 @@ helm upgrade --install openndx ./deploy/helm/openndx \
   --set orchestrationEngine.config.pdp.url=""
 ```
 
-### Validate templates locally
+### Install from a checkout
 
-Pass the same values as the install, since the defaults alone fail on the required values:
+The chart in a checkout of this repository has placeholder versions in `Chart.yaml`, so it has no release version for the image tags, and the install fails until it gets one. Package it with the release whose images it should deploy, then install the package:
 
 ```bash
-helm lint ./deploy/helm/openndx -f my-values.yaml \
+helm package ./deploy/helm/openndx --version <version> --app-version <version>
+helm upgrade --install openndx ./openndx-<version>.tgz \
+  --namespace openndx --create-namespace \
+  -f my-values.yaml \
   --set-file 'orchestrationEngine.configFiles.schema\.graphql=schema.graphql'
-helm template openndx ./deploy/helm/openndx -f my-values.yaml \
+```
+
+Setting each enabled service's `image.tag` works too.
+
+### Validate templates locally
+
+Pass the same values as the install, since the defaults alone fail on the required values. From a checkout, validate a package, as above:
+
+```bash
+helm lint ./openndx-<version>.tgz -f my-values.yaml \
+  --set-file 'orchestrationEngine.configFiles.schema\.graphql=schema.graphql'
+helm template openndx ./openndx-<version>.tgz -f my-values.yaml \
   --set-file 'orchestrationEngine.configFiles.schema\.graphql=schema.graphql'
 ```
