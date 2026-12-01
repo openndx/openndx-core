@@ -281,6 +281,8 @@ The Docs CI workflow runs `make mdlint`, `make linkcheck` and `make prose` when 
 
 A TruffleHog secret scan and the [license header check](#license-headers) run on every pull request, and CodeRabbit, an automated reviewer, also comments on pull requests.
 
+Dependabot opens pull requests on Mondays to update the Go modules, the portals' packages, the GitHub Actions and the Docker base images, as [`.github/dependabot.yml`](.github/dependabot.yml) sets out. Minor and patch updates arrive grouped, one pull request per ecosystem, and each major update arrives on its own. It leaves the paused Admin and Member Portals alone.
+
 ### Review and Merge
 
 The `main` branch requires:

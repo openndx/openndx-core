@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
+# Weekly version updates for the Go modules, the portal packages, the GitHub
+# Actions and the Docker base images. Minor and patch updates arrive grouped,
+# one pull request per ecosystem; a major update arrives on its own, for
+# review. Updates for vulnerable dependencies, indirect ones included, come
+# from Dependabot security updates, a repository setting, not from this file.
+version: 2
+
+updates:
+  # Go modules: the root module, and the integration tests' module.
+  - package-ecosystem: gomod
+    directories:
+      - /
+      - /tests/integration
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      # Modules released together, which move in lockstep, majors included.
+      opennsw:
+        patterns:
+          - "github.com/OpenNSW/*"
+      opentelemetry:
+        patterns:
+          - "go.opentelemetry.io/*"
+      gorm:
+        patterns:
+          - "gorm.io/*"
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # The portals' pnpm workspace. The Admin and Member Portals are paused
+  # prototypes that aren't changed (AGENTS.md), so their manifests are skipped.
+  - package-ecosystem: npm
+    directory: /portals
+    exclude-paths:
+      - "apps/admin/**"
+      - "apps/member/**"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      # Peer-coupled packages, which must move in lockstep, majors included.
+      react-ecosystem:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+      vite-ecosystem:
+        patterns:
+          - "vite"
+          - "@vitejs/*"
+          - "@tailwindcss/*"
+          - "tailwindcss"
+      eslint-ecosystem:
+        patterns:
+          - "eslint*"
+          - "@eslint/*"
+          - "typescript-eslint"
+          - "globals"
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  # The base images of the maintained components' Dockerfiles.
+  - package-ecosystem: docker
+    directories:
+      - /cmd/oe
+      - /cmd/pdp
+      - /cmd/ce
+      - /cmd/pb
+      - /portals/apps/consent
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
