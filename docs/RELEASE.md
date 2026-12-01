@@ -8,7 +8,7 @@ A release is a pull request. It sets `version.txt` to the new version and adds t
 
 1. **Open a release pull request** from `main`, on a branch named `chore/release-vX.Y.Z`, with the title `chore(release): vX.Y.Z`. It changes two files and nothing else:
    - `version.txt`: the new version, such as `v0.8.0`.
-   - `CHANGELOG.md`: a `## [X.Y.Z] - YYYY-MM-DD` section under `## [Unreleased]`, written for the people who deploy and run OpenNDX: upgrade notes first, then what was added, changed and fixed. Write it from the pull requests merged since the last release and their Deployment Notes. Use absolute links, since the section is copied into the GitHub Release. Date it the day the pull request will merge, in UTC (`date -u +%F`).
+   - `CHANGELOG.md`: a `## [X.Y.Z] - YYYY-MM-DD` section under `## [Unreleased]`, written for the people who deploy and run OpenNDX: upgrade notes first, then what was added, changed and fixed. Write it from the pull requests merged since the last release and their Deployment Notes; in Claude Code, the [`draft-changelog` skill](../.agents/skills/draft-changelog/SKILL.md) drafts it. Use absolute links, since the section is copied into the GitHub Release. Date it the day the pull request will merge, in UTC (`date -u +%F`).
 
    The **Release version** check confirms that the version is valid, higher than the base branch's and not yet released, and that the pull request writes the version's `CHANGELOG.md` section, changes no other file, and links only merged pull requests and existing issues and commits.
 
