@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Lanka Software Foundation
 
 # Build Stage
-FROM node:24-alpine AS build
+FROM node:25-alpine AS build
 
 # Enable pnpm (version pinned via the workspace root's "packageManager" field)
 RUN corepack enable
