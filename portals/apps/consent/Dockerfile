@@ -2,7 +2,9 @@
 # Copyright (c) 2026 Lanka Software Foundation
 
 # Build Stage
-FROM node:24-alpine AS build
+# Pinned to $BUILDPLATFORM: the build emits only static assets, the same for
+# every platform, so it runs once and natively.
+FROM --platform=$BUILDPLATFORM node:24-alpine3.24 AS build
 
 # Enable pnpm (version pinned via the workspace root's "packageManager" field)
 RUN corepack enable
@@ -25,7 +27,10 @@ COPY apps/consent ./apps/consent
 RUN pnpm --filter consent-portal run build
 
 # Serve Stage
-FROM nginx:1.27-alpine
+FROM nginx:stable-alpine3.24 AS runtime
+
+# Install the Alpine fixes published since the base image was built
+RUN apk upgrade --no-cache
 
 # Copy built static files from build stage
 COPY --from=build /app/apps/consent/dist /usr/share/nginx/html
