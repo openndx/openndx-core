@@ -4,7 +4,7 @@
 # Build stage
 # The builder is pinned to $BUILDPLATFORM, so the compile runs natively and
 # cross-compiles to each target platform instead of running under emulation.
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine3.24 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine3.24 AS builder
 
 # Install build dependencies
 RUN apk add --no-cache git ca-certificates
