@@ -472,7 +472,7 @@ jobs:
           fetch-depth: 0 # GoReleaser and release-place.sh read the tags
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
