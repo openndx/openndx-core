@@ -107,10 +107,10 @@ The CE is the only service that records metrics. It serves them at `GET /metrics
 
 | Metric                          | Type      | Labels                                                           |
 | ------------------------------- | --------- | ---------------------------------------------------------------- |
-| `http_requests_ratio_total`     | Counter   | `http_request_method`, `http_route`, `http_response_status_code` |
+| `http_requests_total`           | Counter   | `http_request_method`, `http_route`, `http_response_status_code` |
 | `http_request_duration_seconds` | Histogram | `http_request_method`, `http_route`                              |
 
-`http_route` comes from the request path: a segment that looks like an ID becomes `:id`, as in `/api/v1/consents/:id`, so IDs don't create new series. A path without such a segment, such as `/api/v1/consents` or `/health`, and any request answered with `404`, is recorded as `unknown`. The word `internal` also looks like an ID, so `/internal/api/v1/consents` is recorded as `/:id/api/v1/consents`. Every metric also has `otel_scope_name` and `otel_scope_version` labels, and the `target_info` metric gives the service's `service_name` and `service_version`.
+`http_route` comes from the request path: a segment that looks like an ID becomes `:id`, as in `/api/v1/consents/:id`, so IDs don't create new series. A path without such a segment, such as `/api/v1/consents` or `/health`, and any request answered with `404`, is recorded as `unknown`. The word `internal` also looks like an ID, so `/internal/api/v1/consents` is recorded as `/:id/api/v1/consents`. Every metric also has `otel_scope_name`, `otel_scope_version` and `otel_scope_schema_url` labels, and the `target_info` metric gives the service's `service_name` and `service_version`.
 
 The metrics are configured through these environment variables, read at startup:
 
