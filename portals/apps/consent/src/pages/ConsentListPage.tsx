@@ -50,7 +50,8 @@ const ConsentListPage: React.FC = () => {
   const [filter, setFilter] = useState<Filter>('pending');
   const [consents, setConsents] = useState<ConsentSummary[]>([]);
   const [total, setTotal] = useState(0);
-  const [isFetching, setIsFetching] = useState(false);
+  // True from the start: the first fetch begins as soon as the owner is signed in
+  const [isFetching, setIsFetching] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState<ConsentListNotice | null>(
     () => (location.state as { notice?: ConsentListNotice } | null)?.notice ?? null
@@ -63,12 +64,12 @@ const ConsentListPage: React.FC = () => {
     }
   }, [location.state, location.pathname, navigate]);
 
-  const fetchConsents = useCallback(async (offset: number) => {
+  // Loads a page and sets state only in the request's callbacks, once it settles, so the effect
+  // below can call it. An event handler marks the fetch as started first (startFetch).
+  const fetchConsents = useCallback((offset: number) => {
     if (!token) return;
 
-    setIsFetching(true);
-    setLoadError('');
-    try {
+    const request = async (): Promise<ListConsentsResponse> => {
       const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
       if (filter === 'pending') {
         params.set('status', ConsentStatus.pending);
@@ -83,23 +84,41 @@ const ConsentListPage: React.FC = () => {
       if (!response.ok) {
         throw new Error(`Failed to load consent requests (Status: ${response.status})`);
       }
+      return response.json();
+    };
 
-      const data: ListConsentsResponse = await response.json();
-      setConsents(prev => offset === 0 ? data.consents : [...prev, ...data.consents]);
-      setTotal(data.total);
-    } catch (err: unknown) {
-      console.error('ConsentListPage: Fetch Error', err);
-      setLoadError(err instanceof Error ? err.message : 'Failed to load consent requests.');
-    } finally {
-      setIsFetching(false);
-    }
+    request()
+      .then(
+        (data) => {
+          setConsents(prev => offset === 0 ? data.consents : [...prev, ...data.consents]);
+          setTotal(data.total);
+          setLoadError('');
+        },
+        (err: unknown) => {
+          console.error('ConsentListPage: Fetch Error', err);
+          setLoadError(err instanceof Error ? err.message : 'Failed to load consent requests.');
+        },
+      )
+      .finally(() => setIsFetching(false));
   }, [token, filter, consentEngineUrl]);
 
+  // Runs on sign-in and whenever the filter changes (fetchConsents depends on it)
   useEffect(() => {
     if (isAuthenticated) {
       fetchConsents(0);
     }
   }, [isAuthenticated, fetchConsents]);
+
+  const startFetch = () => {
+    setIsFetching(true);
+    setLoadError('');
+  };
+
+  const selectFilter = (tab: Filter) => {
+    if (tab === filter) return;
+    startFetch();
+    setFilter(tab);
+  };
 
   if (isAuthLoading) {
     return <PageSpinner />;
@@ -130,11 +149,11 @@ const ConsentListPage: React.FC = () => {
           <div className="p-6">
             <div className="flex items-center justify-between mb-4">
               <div className="flex space-x-2">
-                <button className={tabClasses('pending')} onClick={() => setFilter('pending')}>Pending</button>
-                <button className={tabClasses('all')} onClick={() => setFilter('all')}>All</button>
+                <button className={tabClasses('pending')} onClick={() => selectFilter('pending')}>Pending</button>
+                <button className={tabClasses('all')} onClick={() => selectFilter('all')}>All</button>
               </div>
               <button
-                onClick={() => fetchConsents(0)}
+                onClick={() => { startFetch(); fetchConsents(0); }}
                 disabled={isFetching}
                 className="flex items-center text-sm text-indigo-600 hover:text-indigo-800 disabled:text-gray-400"
               >
@@ -213,7 +232,7 @@ const ConsentListPage: React.FC = () => {
             {!isFetching && consents.length < total && (
               <div className="text-center mt-4">
                 <button
-                  onClick={() => fetchConsents(consents.length)}
+                  onClick={() => { startFetch(); fetchConsents(consents.length); }}
                   className="text-sm text-indigo-600 hover:text-indigo-800 font-medium"
                 >
                   Load more

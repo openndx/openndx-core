@@ -39,32 +39,28 @@ export const ConsentProvider: React.FC<{ children: ReactNode }> = ({ children })
 
   const [consentRecord, setConsentRecord] = useState<ConsentRecord | null>(null);
   const [error, setError] = useState('');
-  const [consentId, setConsentId] = useState<string | null>(() => {
-    // Initial state from the URL (front-channel redirect), then localStorage (restored after the
-    // OIDC sign-in round trip), or null
-    return new URLSearchParams(window.location.search).get('consentId') ?? localStorage.getItem('consentId');
-  });
+
+  // 1. The consent ID comes from the URL (front-channel redirect), else from localStorage (restored
+  //    after the OIDC sign-in round trip, which drops the query string), else null. It keeps the last
+  //    ID the URL carried after navigation removes it from the URL.
+  const idFromUrl = new URLSearchParams(location.search).get('consentId');
+  const [consentId, setConsentId] = useState<string | null>(() => idFromUrl ?? localStorage.getItem('consentId'));
+  if (idFromUrl && idFromUrl !== consentId) {
+    // Updated while rendering, so the new ID is used in this render rather than the next
+    setConsentId(idFromUrl);
+  }
+
+  // Persist so the ID survives the OIDC sign-in redirect
+  useEffect(() => {
+    if (idFromUrl) {
+      localStorage.setItem('consentId', idFromUrl);
+    }
+  }, [idFromUrl]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isFetchingConsent, setIsFetchingConsent] = useState(false);
 
   const CONSENT_ENGINE_PATH = window?.configs?.consentEngineUrl;
-
-  // 1. Handle Consent ID Extraction
-  useEffect(() => {
-    const searchParams = new URLSearchParams(location.search);
-    const idFromUrl = searchParams.get('consentId');
-
-    if (idFromUrl) {
-      // Persist so the ID survives the OIDC sign-in redirect, which drops the query string
-      localStorage.setItem('consentId', idFromUrl);
-      if (idFromUrl !== consentId) {
-        console.log('ConsentContext: Found consentId in URL, updating state:', idFromUrl);
-        setConsentId(idFromUrl);
-      }
-    }
-    // If not in URL, we already initialized from localStorage in useState initializer.
-  }, [location.search, consentId]);
 
 
   // 2. Fetch Consent when Auth is Ready + Consent ID is present
