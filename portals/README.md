@@ -18,14 +18,14 @@ portals/
 │   ├── admin/
 │   ├── consent/
 │   └── member/
-├── package.json         # Node >= 24, pnpm 11.1.3 (packageManager)
+├── package.json         # Node >= 24.15, pnpm 12.16.1 (packageManager)
 ├── pnpm-workspace.yaml  # apps/* and packages/*
 └── setup-portals.sh
 ```
 
 ## Quick start
 
-Node 24+ and pnpm. The pinned pnpm version is picked up by `corepack enable`.
+Node 24.15+ and pnpm 12. The pinned pnpm version is picked up by `corepack enable`, and the install fails on an older Node or pnpm (`engineStrict`).
 
 ```bash
 cd portals
