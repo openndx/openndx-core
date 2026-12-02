@@ -7,3 +7,6 @@ packages:
 allowBuilds:
   core-js-pure: false
   esbuild: true
+
+# Fail the install when Node.js or pnpm don't satisfy package.json `engines`.
+engineStrict: true
