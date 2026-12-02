@@ -6,34 +6,30 @@
 import { Shield } from 'lucide-react';
 import React, { useEffect } from 'react';
 import { useAuth } from "react-oidc-context";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useSignIn } from '../hooks/useSignIn';
 
 const LoginPage: React.FC = () => {
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const signIn = useSignIn();
 
   const auth = useAuth();
   const isSignedIn = auth.isAuthenticated;
   const isLoading = auth.isLoading;
 
+  // Signed in, or once sign-in returns here: "/" opens the consent in ?consentId=, or the owner's
+  // list without one
   useEffect(() => {
-    // Check if user is already signed in
     if (!isLoading && isSignedIn) {
-      const consentId = localStorage.getItem('consentId');
-      if (consentId) {
-        console.log('User is signed in, redirecting to consent page');
-        navigate('/');
-      } else {
-        console.log('User is signed in but no consent ID found');
-        navigate('/error');
-      }
+      navigate({ pathname: '/', search: location.search }, { replace: true });
     }
-  }, [isSignedIn, isLoading, navigate]);
+  }, [isSignedIn, isLoading, navigate, location.search]);
 
   const handleSignIn = async () => {
     try {
-      console.log('Initiating sign in...');
-      await auth.signinRedirect();
+      await signIn('/' + location.search);
     } catch (error) {
       console.error('Sign in error:', error);
     }

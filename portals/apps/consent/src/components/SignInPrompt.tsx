@@ -5,18 +5,12 @@
 
 import { LogIn, Shield } from 'lucide-react';
 import React from 'react';
-import { useAuth } from 'react-oidc-context';
+import { useSignIn } from '../hooks/useSignIn';
 
 // Sign-in card for the self-service pages (/consents and /consents/:consentId)
 const SignInPrompt: React.FC = () => {
-  const auth = useAuth();
-
-  const handleSignIn = () => {
-    // The sign-in callback lands on "/", which opens a single consent when a consentId is stored.
-    // Drop any left behind (e.g. by a previous user on a shared kiosk) so the owner reaches their list.
-    localStorage.removeItem('consentId');
-    auth.signinRedirect();
-  };
+  // Returns to this page after sign-in: the list, or the consent the owner opened
+  const signIn = useSignIn();
 
   return (
     <div className="min-h-screen pb-12 bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
@@ -30,7 +24,7 @@ const SignInPrompt: React.FC = () => {
             Sign in with your own account to review requests to access your data.
           </p>
           <button
-            onClick={handleSignIn}
+            onClick={() => signIn()}
             className="flex w-full items-center justify-center px-4 py-3 border border-transparent text-base font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 md:py-4 md:text-lg transition-colors"
           >
             <LogIn className="mr-2 h-5 w-5" />

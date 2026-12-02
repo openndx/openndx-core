@@ -153,7 +153,7 @@ const ConsentDetailPage: React.FC = () => {
 
   return (
     <div className="min-h-screen pb-12 bg-gradient-to-br from-blue-50 to-indigo-100 p-4 relative">
-      <UserHeader userName={userName} onSignIn={() => auth.signinRedirect()} onSignOut={() => auth.signoutRedirect()} />
+      <UserHeader userName={userName} onSignOut={() => auth.signoutRedirect()} />
       <div className="max-w-2xl mx-auto py-8 pt-20">
         <Link to="/consents" className="inline-flex items-center text-sm text-indigo-700 hover:text-indigo-900 mb-4">
           <ArrowLeft className="h-4 w-4 mr-1" />

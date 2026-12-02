@@ -133,7 +133,7 @@ const ConsentListPage: React.FC = () => {
 
   return (
     <div className="min-h-screen pb-12 bg-gradient-to-br from-blue-50 to-indigo-100 p-4 relative">
-      <UserHeader userName={userName} onSignIn={() => auth.signinRedirect()} onSignOut={() => auth.signoutRedirect()} />
+      <UserHeader userName={userName} onSignOut={() => auth.signoutRedirect()} />
       <div className="max-w-4xl mx-auto py-8 pt-20">
         <div className="bg-white rounded-lg shadow-lg overflow-hidden">
           <div className="bg-indigo-600 text-white p-6">

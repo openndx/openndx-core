@@ -5,22 +5,17 @@
 
 import React from 'react';
 import { useAuth } from "react-oidc-context";
+import { useSignIn } from '../hooks/useSignIn';
 
 interface UserHeaderProps {
   userName: string | null;
-  onSignIn: () => void;
   onSignOut: () => void;
 }
 
-const UserHeader: React.FC<UserHeaderProps> = ({ userName, onSignIn, onSignOut }) => {
+const UserHeader: React.FC<UserHeaderProps> = ({ userName, onSignOut }) => {
   const auth = useAuth();
+  const signIn = useSignIn();
   const isSignedIn = auth.isAuthenticated;
-
-  // On a shared device (e.g. an office kiosk) don't leave the previous user's pending consent behind
-  const handleSignOut = () => {
-    localStorage.removeItem('consentId');
-    onSignOut();
-  };
 
   if (!isSignedIn) {
     return (
@@ -29,7 +24,7 @@ const UserHeader: React.FC<UserHeaderProps> = ({ userName, onSignIn, onSignOut }
           Please sign in to continue.
         </div>
         <button
-          onClick={onSignIn}
+          onClick={() => signIn()}
           className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg"
         >
           Sign In
@@ -44,7 +39,7 @@ const UserHeader: React.FC<UserHeaderProps> = ({ userName, onSignIn, onSignOut }
         {userName && <>Welcome, <span className="font-medium text-gray-800">{userName}</span></>}
       </div>
       <button
-        onClick={handleSignOut}
+        onClick={onSignOut}
         className="text-red-600 hover:text-red-800 text-sm font-medium transition-colors"
       >
         Sign Out
