@@ -65,7 +65,7 @@ jobs:
       build_time: ${{ steps.notes.outputs.build_time }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0 # release-notes.sh looks back for the commit that wrote the section
           persist-credentials: false
@@ -168,7 +168,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -325,7 +325,7 @@ jobs:
       packages: write # add tags to the images in GHCR
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Place the release among the others
         id: place
@@ -420,7 +420,7 @@ jobs:
       VERSION: ${{ needs.release-notes.outputs.version }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -467,7 +467,7 @@ jobs:
       attestations: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0 # GoReleaser and release-place.sh read the tags
 
