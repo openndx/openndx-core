@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "lucide-react": "^0.544.0",
+    "lucide-react": "^1.83.0",
     "oidc-client-ts": "^3.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
