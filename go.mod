@@ -1,6 +1,6 @@
 module github.com/openndx/openndx-core
 
-go 1.27.0
+go 1.27.4
 
 require (
 	github.com/DATA-DOG/go-sqlmock v1.5.2
