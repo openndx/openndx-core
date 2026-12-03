@@ -23,6 +23,7 @@ A data consumer sends OpenNDX one query. OpenNDX checks the consumer's access, g
 - [Consent lifecycle](../cmd/ce/CONSENT_LIFECYCLE.md)
 - [Portal Backend authorization](../cmd/pb/AUTHORIZATION.md)
 - [Audit records](../internal/audit/README.md)
+- [Privacy and data protection](../PRIVACY.md): who is responsible for personal data, what a deployment keeps and how OpenNDX protects it
 
 ## Reference
 
