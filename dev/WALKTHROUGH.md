@@ -12,7 +12,7 @@ The separate backend integration suite is described in
 
 ## 1. Prepare a local checkout
 
-Use Bash, Docker with Compose v2, Go 1.26+, `curl`, `jq`, and a browser. Run every
+Use Bash, Docker with Compose v2, Go 1.27+, `curl`, `jq`, and a browser. Run every
 terminal command from the repository root in the same Bash session. Build the CLI
 from this checkout so its commands match the running services:
 
