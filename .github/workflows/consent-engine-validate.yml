@@ -35,7 +35,7 @@ concurrency:
 env:
   SERVICE_PATH: "cmd/ce"
   REGISTRY: ghcr.io
-  GO_VERSION: "1.26"
+  GO_VERSION: "1.27"
 
 jobs:
   database:
