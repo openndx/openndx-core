@@ -6,7 +6,7 @@ This statement says who is responsible for personal data in an OpenNDX deploymen
 
 ## Who is responsible
 
-Each deployment is run by an organization, the operator, which is responsible for the personal data the deployment handles and for complying with the law that applies to it. The operator tells people, in its own privacy notice, what it does with their data, including the data it releases without asking them.
+Each deployment is run by an organization, the operator, which is responsible for the personal data the deployment handles and for complying with the law that applies to it. Which law that is depends on where the deployment runs, for example the European Union's General Data Protection Regulation (GDPR) or a national data protection act. The operator tells people, in its own privacy notice, what it does with their data, including the data it releases without asking them.
 
 LSF runs no deployment and has no access to any. OpenNDX sends no telemetry or analytics to LSF or any third party; it connects only to systems the operator configures.
 
@@ -31,7 +31,7 @@ The software deletes nothing on a schedule and makes no backups; the operator's 
 - **Legal basis instead of consent.** An administrator can let an application skip consent only with a recorded legal basis, and the audit records mark every read made that way ([consent bypass](cmd/pdp/POLICY_MODEL.md#consent-bypass)).
 - **Data minimization.** Each field's [policy](cmd/pdp/POLICY_MODEL.md) can require a grant for the application, the data owner's consent, or both. A query that asks for a field the application may not read is refused whole.
 - **Authentication and network isolation.** The public APIs accept only access tokens from the identity provider. The Policy Decision Point and the Consent Engine's internal API rely on the Helm chart's [network policies](deploy/helm/openndx/README.md#network-policies).
-- **Encryption in transit.** The services connect to their databases over TLS by default. They serve plain HTTP, so the operator puts TLS in front of them.
+- **Encryption.** The services connect to their databases over TLS by default. They serve plain HTTP and don't encrypt stored data, so the operator puts TLS in front of them and encrypts the databases' storage.
 - **No tracking.** The Consent Portal loads no scripts, styles or fonts from other sites, and OpenNDX uses personal data for no advertising, analytics or profiling.
 - **Vulnerabilities.** Every pull request is scanned for leaked secrets, and the image of each service it changes for known vulnerabilities. Security problems are reported privately, as [SECURITY.md](SECURITY.md) describes.
 
