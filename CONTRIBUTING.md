@@ -6,7 +6,7 @@ This guide explains how to set up a development environment, how to run the test
 
 ## Code of Conduct
 
-This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold it. Please report unacceptable behavior to the project maintainers.
+This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold it. Please report unacceptable behavior to [contact@opensource.lk](mailto:contact@opensource.lk).
 
 ## Before You Start
 
