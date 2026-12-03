@@ -471,10 +471,16 @@ jobs:
         with:
           fetch-depth: 0 # GoReleaser and release-place.sh read the tags
 
+      # The CLI binaries carry the Go standard library they are built with, so
+      # build them with the newest patch of the Go release the images use
+      # (golang:1.27 in cmd/*/Dockerfile). go.mod's go line is only the oldest
+      # Go that can build the module. check-latest fetches that newest patch
+      # instead of the one cached on the runner.
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version: "1.27"
+          check-latest: true
 
       # Downloaded outside the checkout: GoReleaser refuses to release from a
       # working tree with files git doesn't know.
