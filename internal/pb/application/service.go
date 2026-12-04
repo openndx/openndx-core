@@ -126,9 +126,10 @@ func (s *Service) CreateApplication(ctx context.Context, req *CreateApplicationR
 		return nil, fmt.Errorf("cannot grant access: application IdpClientID is nil")
 	}
 	policyReq := policy.AccessGrantCreateRequest{
-		ApplicationID: *application.IdpClientID,
-		Records:       application.SelectedFields,
-		GrantDuration: policy.GrantDurationTypeOneMonth, // Default duration
+		ApplicationID:   *application.IdpClientID,
+		ApplicationName: application.ApplicationName,
+		Records:         application.SelectedFields,
+		GrantDuration:   policy.GrantDurationTypeOneMonth, // Default duration
 	}
 
 	_, err := s.policyService.CreateAccessGrants(policyReq)
@@ -252,9 +253,10 @@ func (s *Service) UpdateApplicationPolicy(ctx context.Context, applicationID str
 	}
 
 	policyReq := policy.AccessGrantCreateRequest{
-		ApplicationID: *application.IdpClientID,
-		Records:       req.SelectedFields,
-		GrantDuration: grantDuration,
+		ApplicationID:   *application.IdpClientID,
+		ApplicationName: application.ApplicationName,
+		Records:         req.SelectedFields,
+		GrantDuration:   grantDuration,
 	}
 
 	if _, err := s.policyService.CreateAccessGrants(policyReq); err != nil {

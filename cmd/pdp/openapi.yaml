@@ -427,6 +427,13 @@ components:
           description: List of fields that require owner consent
           items:
             $ref: '#/components/schemas/PolicyDecisionResponseRecordInfo'
+        appName:
+          type: string
+          description: |
+            The name the application is registered under, as last sent in
+            `applicationName` with its grants. Present only when
+            `appRequiresOwnerConsent` is true and a name has been recorded.
+          example: "Passport Application"
 
     PolicyDecisionFieldOutcome:
       type: object
@@ -679,6 +686,14 @@ components:
           type: string
           description: OIDC client_id of the application being granted access
           example: "passport-app"
+        applicationName:
+          type: string
+          description: |
+            The name the application is registered under. When not blank, it
+            replaces the application's recorded name, even when `records` is
+            empty. Decisions that require the owner's consent return it as
+            `appName`.
+          example: "Passport Application"
         grantDuration:
           type: string
           enum: [ "30d", "365d" ]

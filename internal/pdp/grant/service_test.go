@@ -212,6 +212,46 @@ func TestService_ActiveGrants(t *testing.T) {
 	assert.Empty(t, none)
 }
 
+func TestService_ApplicationName(t *testing.T) {
+	db := setupTestDB(t)
+	service := NewService(db)
+	insertField(t, db, "schema-1", "field1", true, false)
+	record := AccessGrantCreateRequestRecord{SchemaID: "schema-1", FieldName: "field1"}
+	named := func(applicationID, name string, records ...AccessGrantCreateRequestRecord) *AccessGrantCreateRequest {
+		req := plainRequest(applicationID, GrantDurationTypeOneMonth, records...)
+		req.ApplicationName = name
+		return req
+	}
+	nameOf := func(applicationID string) string {
+		t.Helper()
+		name, err := service.ApplicationName(t.Context(), applicationID)
+		require.NoError(t, err)
+		return name
+	}
+
+	assert.Empty(t, nameOf("app-A"), "no name has been recorded yet")
+
+	_, err := service.CreateAccessGrants(named("app-A", "  Passport Application  ", record))
+	require.NoError(t, err)
+	assert.Equal(t, "Passport Application", nameOf("app-A"), "the name is recorded trimmed")
+
+	// A later request replaces the name, even one that grants nothing.
+	resp, err := service.CreateAccessGrants(named("app-A", "Passport Renewal"))
+	require.NoError(t, err)
+	assert.Empty(t, resp.Records)
+	assert.Equal(t, "Passport Renewal", nameOf("app-A"))
+
+	// A blank name keeps the recorded one.
+	_, err = service.CreateAccessGrants(named("app-A", "  ", record))
+	require.NoError(t, err)
+	assert.Equal(t, "Passport Renewal", nameOf("app-A"))
+
+	// A rejected request records nothing.
+	_, err = service.CreateAccessGrants(named("app-B", "Tax Portal", AccessGrantCreateRequestRecord{SchemaID: "schema-1", FieldName: "missing"}))
+	require.ErrorIs(t, err, ErrFieldNotFound)
+	assert.Empty(t, nameOf("app-B"))
+}
+
 func TestService_CreateAccessGrants_EdgeCases(t *testing.T) {
 	t.Run("CreateAccessGrants_EmptyRecords", func(t *testing.T) {
 		db := setupTestDB(t)

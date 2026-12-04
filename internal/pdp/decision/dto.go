@@ -46,4 +46,8 @@ type PolicyDecisionResponse struct {
 	ExpiredFields           []PolicyDecisionResponseFieldRecord `json:"expiredFields"`
 	AppRequiresOwnerConsent bool                                `json:"appRequiresOwnerConsent"`
 	ConsentRequiredFields   []PolicyDecisionResponseFieldRecord `json:"consentRequiredFields"`
+	// AppName is the name the application is registered under, for the owner
+	// to see when asked for consent. It is set only when consent is required
+	// and a name has been recorded.
+	AppName *string `json:"appName,omitempty"`
 }

@@ -9,11 +9,15 @@ import (
 	"fmt"
 	"net/url"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/openndx/openndx-core/internal/ce/models"
 	"gorm.io/gorm"
 )
+
+// maxAppNameLength is the most characters consent_records.app_name holds.
+const maxAppNameLength = 255
 
 // ConsentService provides business logic for consent operations
 type ConsentService struct {
@@ -152,7 +156,7 @@ func (s *ConsentService) buildConsentRecord(req models.CreateConsentRequest) (*m
 		ConsentID:        consentID,
 		OwnerID:          req.ConsentRequirement.OwnerID,
 		AppID:            req.AppID,
-		AppName:          req.AppName,
+		AppName:          truncateAppName(req.AppName),
 		Status:           string(models.StatusPending),
 		Type:             string(*req.ConsentType),
 		CreatedAt:        currentTime,
@@ -162,6 +166,17 @@ func (s *ConsentService) buildConsentRecord(req models.CreateConsentRequest) (*m
 		ConsentPortalURL: fmt.Sprintf("%s?consentId=%s", s.consentPortalBaseURL, consentID.String()),
 		PendingExpiresAt: &pendingExpiresAt,
 	}, nil
+}
+
+// truncateAppName keeps the first maxAppNameLength characters of name, so an
+// application registered under a longer name can't fail the insert. The name
+// is only shown to the owner.
+func truncateAppName(name *string) *string {
+	if name == nil || utf8.RuneCountInString(*name) <= maxAppNameLength {
+		return name
+	}
+	truncated := string([]rune(*name)[:maxAppNameLength])
+	return &truncated
 }
 
 // getGrantDurationOrDefault returns the provided grant duration or the default if empty
