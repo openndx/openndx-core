@@ -42,7 +42,7 @@ checksum:
   name_template: checksums.txt
 
 release:
-  name_template: "OpenNDX {{ .Version }}"
+  name_template: "OpenNDX {{ .Tag }}"
   prerelease: auto
   # The body comes whole from release.yml (--release-notes): the version's
   # CHANGELOG.md section, the images, the install commands and GitHub's list of

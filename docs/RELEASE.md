@@ -36,7 +36,7 @@ A tag pushed by hand also starts `release.yml`, but it releases only if `version
 4. **Publish Helm Chart** packages the [chart](../deploy/helm/openndx/README.md) at the release's version, with `appVersion` set to it, and pushes it to `oci://ghcr.io/openndx/charts/openndx`. Chart 0.8.0 therefore deploys the 0.8.0 images by default. `Chart.yaml` holds placeholder versions, so don't bump them by hand; a change to the chart alone ships in the next release.
 5. **Publish the CLI and the GitHub Release** runs GoReleaser, which:
    - builds the `ondx` archives and publishes them on the GitHub Release, with build provenance attestations that `gh attestation verify <archive> --repo openndx/openndx-core` checks;
-   - creates the GitHub Release. Its notes open with the version's `CHANGELOG.md` section, then list the images with their digests, the commands that install the chart and the CLI, and GitHub's list of the pull requests merged since the previous release, grouped by their [release-notes labels](../CONTRIBUTING.md#release-notes-labels);
+   - creates the GitHub Release, titled `OpenNDX vX.Y.Z`. Its notes open with the version's `CHANGELOG.md` section, then list the images with their digests, the commands that install the chart and the CLI, and GitHub's list of the pull requests merged since the previous release, grouped by their [release-notes labels](../CONTRIBUTING.md#release-notes-labels);
    - updates the Homebrew tap, `openndx/homebrew-tap`, when the release is the highest and the `TAP_TOKEN` secret is set.
 
 Only the highest release becomes GitHub's latest release. The install commands in a pre-release's notes install that pre-release's own version.
