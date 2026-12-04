@@ -96,7 +96,7 @@ const ConsentPage: React.FC = () => {
             <div className="mb-6 p-4 bg-blue-50 rounded-lg">
               <h3 className="text-lg font-semibold text-gray-800 mb-2">Application Request</h3>
               <p className="text-gray-600">
-                <span className="font-medium">{consentRecord.appName}</span> is requesting access to the following data fields:
+                <span className="font-medium">{consentRecord.appName || consentRecord.appId}</span> is requesting access to the following data fields:
               </p>
             </div>
 

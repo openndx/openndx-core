@@ -28,6 +28,7 @@ import (
 // with their IdP client IDs.
 type fakeApplications struct {
 	clientIDs map[string]string
+	names     map[string]string
 	// lookupErr, when set, fails every lookup by client ID
 	lookupErr error
 }
@@ -37,7 +38,7 @@ func (f *fakeApplications) GetApplication(_ context.Context, applicationID strin
 	if !ok {
 		return nil, gorm.ErrRecordNotFound
 	}
-	return &application.ApplicationResponse{ApplicationID: applicationID, IdpClientID: &clientID}, nil
+	return &application.ApplicationResponse{ApplicationID: applicationID, ApplicationName: f.names[applicationID], IdpClientID: &clientID}, nil
 }
 
 func (f *fakeApplications) GetApplicationByClientID(ctx context.Context, clientID string) (*application.ApplicationResponse, error) {
@@ -158,10 +159,13 @@ type bypassTestEnv struct {
 }
 
 // newBypassTestEnv registers the consent bypass routes with the scopes
-// cmd/pb/main.go gives them, over a fake PDP and one application whose IdP
-// client is "police-client".
+// cmd/pb/main.go gives them, over a fake PDP and one application, "Police
+// Records", whose IdP client is "police-client".
 func newBypassTestEnv(t *testing.T) *bypassTestEnv {
-	applications := &fakeApplications{clientIDs: map[string]string{"app-bypass": "police-client"}}
+	applications := &fakeApplications{
+		clientIDs: map[string]string{"app-bypass": "police-client"},
+		names:     map[string]string{"app-bypass": "Police Records"},
+	}
 
 	pdp := &bypassPDP{}
 	server := httptest.NewServer(pdp)
@@ -210,6 +214,7 @@ func TestConsentBypassEndpoints_GrantListRevoke(t *testing.T) {
 	assert.Equal(t, []string{"POST /api/v1/policy/grants"}, env.pdp.requests)
 	assert.True(t, env.pdp.created.ConsentBypass)
 	assert.Equal(t, "police-client", env.pdp.created.ApplicationID)
+	assert.Equal(t, "Police Records", env.pdp.created.ApplicationName)
 
 	w = env.serve(http.MethodGet, "/api/v1/consent-bypass-grants?status=active", "", callertest.AdminUser)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())

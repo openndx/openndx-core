@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 )
 
@@ -94,7 +95,25 @@ func (s *Service) GetPolicyDecision(ctx context.Context, req *PolicyDecisionRequ
 	resp.AppAuthorized = len(resp.UnauthorizedFields) == 0
 	resp.AppAccessExpired = len(resp.ExpiredFields) > 0
 	resp.AppRequiresOwnerConsent = len(resp.ConsentRequiredFields) > 0
+	if resp.AppRequiresOwnerConsent {
+		resp.AppName = s.applicationName(ctx, req.ApplicationID)
+	}
 	return resp, nil
+}
+
+// applicationName returns the name the application is registered under, or
+// nil when none has been recorded. The name is only shown to the owner, so a
+// failed read is logged and never fails the decision.
+func (s *Service) applicationName(ctx context.Context, applicationID string) *string {
+	name, err := s.grants.ApplicationName(ctx, applicationID)
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to read the application's name", "applicationId", applicationID, "error", err)
+		return nil
+	}
+	if name == "" {
+		return nil
+	}
+	return &name
 }
 
 // preferredGrant picks the grant to evaluate when an application holds both a

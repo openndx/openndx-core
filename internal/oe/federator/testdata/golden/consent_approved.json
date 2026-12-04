@@ -25,6 +25,7 @@
   "consentRequests": [
     {
       "appId": "app-golden",
+      "appName": "Passport Application",
       "consentRequirement": {
         "owner": "citizen",
         "ownerId": "FL-2954817360",

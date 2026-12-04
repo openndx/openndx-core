@@ -6,6 +6,7 @@ package services
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -376,6 +377,33 @@ func TestUpdateConsentStatusByPortalAction_ExpiredGrantCannotBeRevoked(t *testin
 	err := svc.UpdateConsentStatusByPortalAction(context.Background(), revokeRequest(stale, "owner-1"))
 	assert.ErrorIs(t, err, models.ErrConsentNotRevocable)
 	assert.Equal(t, string(models.StatusExpired), statusOf(t, db, stale.ConsentID))
+}
+
+func TestCreateConsentRecord_StoresAppName(t *testing.T) {
+	svc, db := setupTestService(t)
+	create := func(appID, name string) *string {
+		t.Helper()
+		created, err := svc.CreateConsentRecord(context.Background(), models.CreateConsentRequest{
+			AppID:   appID,
+			AppName: &name,
+			ConsentRequirement: models.ConsentRequirement{
+				Owner:   models.OwnerCitizen,
+				OwnerID: "owner-1",
+				Fields:  []models.ConsentField{{FieldName: "person.fullName", SchemaID: "schema-1", Owner: models.OwnerCitizen}},
+			},
+		})
+		require.NoError(t, err)
+		var record models.ConsentRecord
+		require.NoError(t, db.Where("consent_id = ?", uuid.MustParse(created.ConsentID)).First(&record).Error)
+		return record.AppName
+	}
+
+	assert.Equal(t, new("Passport Application"), create("app-a", "Passport Application"))
+
+	// app_name holds 255 characters: a longer name keeps its first 255
+	// characters, counted as characters rather than bytes.
+	long := strings.Repeat("ක", maxAppNameLength+10)
+	assert.Equal(t, new(strings.Repeat("ක", maxAppNameLength)), create("app-b", long))
 }
 
 func TestCreateConsentRecord_AfterRevocationStartsNewPendingConsent(t *testing.T) {

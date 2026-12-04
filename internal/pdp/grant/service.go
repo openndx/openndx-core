@@ -44,6 +44,9 @@ func NewService(db *gorm.DB) *Service {
 // With req.ConsentBypass set, the grants are consent bypass grants. They need
 // a legal basis, which a renewal replaces, and every field must ask for the
 // owner's consent: fields that don't require consent are rejected.
+//
+// A non-blank req.ApplicationName replaces the application's recorded name,
+// even when req.Records is empty.
 func (s *Service) CreateAccessGrants(req *AccessGrantCreateRequest) (*AccessGrantListResponse, error) {
 	if strings.TrimSpace(req.ApplicationID) == "" {
 		return nil, fmt.Errorf("%w: applicationId is required", ErrInvalidGrantRequest)
@@ -69,8 +72,9 @@ func (s *Service) CreateAccessGrants(req *AccessGrantCreateRequest) (*AccessGran
 		return nil, fmt.Errorf("%w: invalid grant duration %q", ErrInvalidGrantRequest, req.GrantDuration)
 	}
 
+	name := strings.TrimSpace(req.ApplicationName)
 	records := make([]AccessGrantResponse, 0, len(req.Records))
-	if len(req.Records) == 0 {
+	if len(req.Records) == 0 && name == "" {
 		return &AccessGrantListResponse{Records: records}, nil
 	}
 
@@ -80,6 +84,15 @@ func (s *Service) CreateAccessGrants(req *AccessGrantCreateRequest) (*AccessGran
 	}
 
 	err := s.db.Transaction(func(tx *gorm.DB) error {
+		if name != "" {
+			if err := recordApplicationName(tx, req.ApplicationID, name, now); err != nil {
+				return err
+			}
+		}
+		if len(req.Records) == 0 {
+			return nil
+		}
+
 		// Lock the fields' policies so concurrent grants for the same
 		// field are serialized and cannot both create an active grant.
 		var fields []field
@@ -173,6 +186,32 @@ func upsertActiveGrant(
 		}
 	}
 	return &grant, nil
+}
+
+// recordApplicationName records name as the application's name, replacing the
+// one recorded before.
+func recordApplicationName(tx *gorm.DB, applicationID, name string, now time.Time) error {
+	app := application{ApplicationID: applicationID, Name: name, UpdatedAt: now}
+	if err := tx.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "application_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"name", "updated_at"}),
+	}).Create(&app).Error; err != nil {
+		return fmt.Errorf("failed to record application name: %w", err)
+	}
+	return nil
+}
+
+// ApplicationName returns the name the application is registered under, or ""
+// when none has been recorded.
+func (s *Service) ApplicationName(ctx context.Context, applicationID string) (string, error) {
+	var app application
+	if err := s.db.WithContext(ctx).
+		Where("application_id = ?", applicationID).
+		Limit(1).
+		Find(&app).Error; err != nil {
+		return "", fmt.Errorf("failed to fetch application name: %w", err)
+	}
+	return app.Name, nil
 }
 
 // ListAccessGrants returns the access grants that match the filter.

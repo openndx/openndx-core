@@ -159,6 +159,8 @@ func (f *Federator) checkConsent(ctx context.Context, appID, dataOwnerID string,
 	typeRealTime := consent.TypeRealtime
 	ceRequest := &consent.CreateConsentRequest{
 		AppID: appID,
+		// The owner sees the application's registered name, when the PDP knows it.
+		AppName: pdpResponse.AppName,
 		ConsentRequirement: consent.ConsentRequirement{
 			Owner:   consent.OwnerCitizen,
 			OwnerID: dataOwnerID,

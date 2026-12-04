@@ -38,11 +38,15 @@ func (f *fakeFields) FieldPolicies(_ context.Context, keys []FieldKey) ([]FieldP
 	return out, nil
 }
 
-// fakeGrants is a GrantReader over a fixed set of grants per application.
+// fakeGrants is a GrantReader over a fixed set of grants and names per
+// application.
 type fakeGrants struct {
-	byApp map[string][]FieldGrant
-	err   error
-	asked []FieldKey
+	byApp      map[string][]FieldGrant
+	names      map[string]string
+	err        error
+	nameErr    error
+	asked      []FieldKey
+	namesAsked int
 }
 
 func (f *fakeGrants) ActiveGrants(_ context.Context, applicationID string, keys []FieldKey) ([]FieldGrant, error) {
@@ -51,6 +55,14 @@ func (f *fakeGrants) ActiveGrants(_ context.Context, applicationID string, keys 
 		return nil, f.err
 	}
 	return f.byApp[applicationID], nil
+}
+
+func (f *fakeGrants) ApplicationName(_ context.Context, applicationID string) (string, error) {
+	f.namesAsked++
+	if f.nameErr != nil {
+		return "", f.nameErr
+	}
+	return f.names[applicationID], nil
 }
 
 var testNow = time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)
@@ -166,6 +178,40 @@ func TestService_GetPolicyDecision_ReaderErrors(t *testing.T) {
 	fields := &fakeFields{policies: []FieldPolicy{policy("f", false, false)}}
 	_, err = newFakeService(fields, &fakeGrants{err: boom}).GetPolicyDecision(t.Context(), request("app", "f"))
 	assert.ErrorIs(t, err, boom)
+}
+
+func TestService_GetPolicyDecision_AppName(t *testing.T) {
+	fields := &fakeFields{policies: []FieldPolicy{policy("open", false, false), policy("consent", false, true)}}
+	names := map[string]string{"app": "Passport Application"}
+
+	t.Run("set when consent is required", func(t *testing.T) {
+		resp, err := newFakeService(fields, &fakeGrants{names: names}).GetPolicyDecision(t.Context(), request("app", "open", "consent"))
+		require.NoError(t, err)
+		assert.Equal(t, new("Passport Application"), resp.AppName)
+	})
+
+	t.Run("not read when no consent is required", func(t *testing.T) {
+		grants := &fakeGrants{names: names}
+		resp, err := newFakeService(fields, grants).GetPolicyDecision(t.Context(), request("app", "open"))
+		require.NoError(t, err)
+		assert.Nil(t, resp.AppName)
+		assert.Zero(t, grants.namesAsked)
+	})
+
+	t.Run("absent when no name is recorded", func(t *testing.T) {
+		resp, err := newFakeService(fields, &fakeGrants{names: names}).GetPolicyDecision(t.Context(), request("other-app", "consent"))
+		require.NoError(t, err)
+		assert.True(t, resp.AppRequiresOwnerConsent)
+		assert.Nil(t, resp.AppName)
+	})
+
+	t.Run("a failed read does not fail the decision", func(t *testing.T) {
+		grants := &fakeGrants{names: names, nameErr: errors.New("boom")}
+		resp, err := newFakeService(fields, grants).GetPolicyDecision(t.Context(), request("app", "consent"))
+		require.NoError(t, err)
+		assert.True(t, resp.AppRequiresOwnerConsent)
+		assert.Nil(t, resp.AppName)
+	})
 }
 
 func TestService_GetPolicyDecision_PrefersUnexpiredBypassGrant(t *testing.T) {

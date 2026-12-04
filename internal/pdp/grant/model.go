@@ -119,3 +119,17 @@ type FieldKey struct {
 	SchemaID  string
 	FieldName string
 }
+
+// application represents the applications table: the name an application is
+// registered under in the Portal Backend, keyed by its OIDC client_id like
+// its grants.
+type application struct {
+	ApplicationID string    `gorm:"column:application_id;primaryKey"`
+	Name          string    `gorm:"column:name;not null"`
+	UpdatedAt     time.Time `gorm:"column:updated_at;not null"`
+}
+
+// TableName specifies the table name for GORM
+func (application) TableName() string {
+	return "applications"
+}

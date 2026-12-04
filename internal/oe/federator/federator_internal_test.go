@@ -414,6 +414,7 @@ func TestFederateQuery_InjectedDeps(t *testing.T) {
 		AppAuthorized:           true,
 		AppRequiresOwnerConsent: true,
 		ConsentRequiredFields:   []policy.ConsentRequiredField{{FieldName: "person.fullName", SchemaID: "identity-registry-schema"}},
+		AppName:                 new("Passport Application"),
 	}
 
 	t.Run("calls the injected policy decider and consent requester", func(t *testing.T) {
@@ -436,6 +437,8 @@ func TestFederateQuery_InjectedDeps(t *testing.T) {
 		assert.Equal(t, "app-123", pdp.got.AppId)
 		require.NotNil(t, ce.got)
 		assert.Equal(t, "123", ce.got.ConsentRequirement.OwnerID)
+		assert.Equal(t, "app-123", ce.got.AppID)
+		assert.Equal(t, new("Passport Application"), ce.got.AppName, "the owner sees the name the PDP returns")
 	})
 
 	t.Run("rejects consent-required queries without a consent requester", func(t *testing.T) {

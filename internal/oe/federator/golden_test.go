@@ -134,6 +134,7 @@ func consentRequired() *policy.PdpResponse {
 		ConsentRequiredFields: []policy.ConsentRequiredField{
 			{FieldName: "person.permanentAddress", SchemaID: "identity-registry-v1", DisplayName: strPtr("Address")},
 		},
+		AppName: strPtr("Passport Application"),
 	}
 }
 

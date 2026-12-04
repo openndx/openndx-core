@@ -55,4 +55,7 @@ type PdpResponse struct {
 	ExpiredFields           []ConsentRequiredField `json:"expiredFields"`
 	AppRequiresOwnerConsent bool                   `json:"appRequiresOwnerConsent"`
 	ConsentRequiredFields   []ConsentRequiredField `json:"consentRequiredFields"`
+	// AppName is the name the application is registered under. The PDP sets
+	// it only when consent is required and it knows the name.
+	AppName *string `json:"appName,omitempty"`
 }

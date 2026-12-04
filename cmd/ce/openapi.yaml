@@ -709,7 +709,7 @@ components:
         appName:
           type: string
           nullable: true
-          description: The name of the application
+          description: The name of the application, shown to the owner. Only its first 255 characters are kept.
           example: "Passport Application"
         consentRequirement:
           $ref: '#/components/schemas/ConsentRequirement'
