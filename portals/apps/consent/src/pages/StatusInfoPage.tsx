@@ -98,7 +98,7 @@ const StatusInfoPage: React.FC = () => {
 
   return (
     <div className={`min-h-screen pb-12 bg-gradient-to-br ${statusInfo.bgColor} flex items-center justify-center p-4 relative`}>
-      {auth.isAuthenticated && <UserHeader userName={userName} onSignIn={() => auth.signinRedirect()} onSignOut={() => auth.signoutRedirect()} />}
+      {auth.isAuthenticated && <UserHeader userName={userName} onSignOut={() => auth.signoutRedirect()} />}
       <div className="max-w-2xl w-full bg-white rounded-lg shadow-lg overflow-hidden">
         <div className="bg-indigo-600 text-white p-6">
           <div className="flex items-center">

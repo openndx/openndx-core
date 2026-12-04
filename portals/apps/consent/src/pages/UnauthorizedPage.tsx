@@ -19,7 +19,7 @@ const UnauthorizedPage: React.FC = () => {
 
   return (
     <div className="min-h-screen pb-12 bg-linear-to-br from-orange-50 to-red-100 flex items-center justify-center p-4 relative">
-      {auth.isAuthenticated && <UserHeader userName={userName} onSignIn={() => auth.signinRedirect()} onSignOut={() => auth.signoutRedirect()} />}
+      {auth.isAuthenticated && <UserHeader userName={userName} onSignOut={() => auth.signoutRedirect()} />}
       <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-6 text-center">
         <X className="h-12 w-12 text-orange-500 mx-auto mb-4" />
         <h1 className="text-xl font-bold text-gray-800 mb-2">Unauthorized Access</h1>
