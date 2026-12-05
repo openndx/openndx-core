@@ -218,7 +218,10 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          # The CLI binaries carry the standard library of the Go they are
+          # built with: use the newest Go 1.26 patch, not go.mod's minimum.
+          go-version: "1.26"
+          check-latest: true
 
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v6
