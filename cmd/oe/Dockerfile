@@ -25,10 +25,10 @@ RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo \
     -o /app/orchestration-engine ./cmd/oe
 
 # Final stage
-FROM alpine:latest
+FROM alpine:3.24
 
 # Install ca-certificates for HTTPS requests
-RUN apk --no-cache add ca-certificates
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
 
 # Create non-root user
 RUN addgroup -g 1000 appuser && \

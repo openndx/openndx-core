@@ -22,7 +22,9 @@ COPY apps/consent ./apps/consent
 RUN pnpm --filter consent-portal run build
 
 # Serve Stage
-FROM nginx:1.27-alpine
+FROM nginx:stable-alpine3.24
+
+RUN apk upgrade --no-cache
 
 # Copy built static files from build stage
 COPY --from=build /app/apps/consent/dist /usr/share/nginx/html

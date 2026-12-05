@@ -21,9 +21,9 @@ on:
       - "exchange/shared/**"
       - "shared/**"
       - ".github/workflows/integration-tests.yml"
-  # Run on pull requests to main or int-test-fail-paths
+  # Run on pull requests to main, int-test-fail-paths or release/0.7.x
   pull_request:
-    branches: [main, int-test-fail-paths]
+    branches: [main, int-test-fail-paths, release/0.7.x]
     paths:
       - "tests/integration/**"
       - "cmd/pdp/**"

@@ -24,10 +24,10 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
     -o /app/pb ./cmd/pb
 
 # Final stage
-FROM alpine:3.17
+FROM alpine:3.24
 
 # Install runtime dependencies
-RUN apk --no-cache add ca-certificates tzdata wget
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata wget
 
 # Create non-root user with specific UID for WSO2 Choreo compliance
 RUN adduser -D -s /bin/sh -u 10001 appuser
