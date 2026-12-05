@@ -162,7 +162,9 @@ jobs:
             BUILD_VERSION=${{ needs.prepare.outputs.version }}
             BUILD_TIME=${{ needs.prepare.outputs.build_time }}
             GIT_COMMIT=${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.service.name }}
+          # Rebuild every layer, so apk upgrade installs today's packages
+          # instead of a cached layer's.
+          no-cache: true
           cache-to: type=gha,mode=max,scope=${{ matrix.service.name }}
 
       - name: Run Trivy vulnerability scanner
