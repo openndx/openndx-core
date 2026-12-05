@@ -2,7 +2,7 @@ name: Security Checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, release/0.7.x]
   workflow_dispatch:
 
 concurrency:
