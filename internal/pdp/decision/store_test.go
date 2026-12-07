@@ -302,6 +302,36 @@ func TestService_GetPolicyDecision_EdgeCases(t *testing.T) {
 		assert.Equal(t, []decision.PolicyDecisionFieldOutcome{
 			{SchemaID: "schema-123", FieldName: "field1", Outcome: "consent_required"},
 		}, resp.Fields)
+		assert.Nil(t, resp.AppName, "no name has been recorded for the app")
+	})
+
+	t.Run("GetPolicyDecision_AppNameWithoutGrants", func(t *testing.T) {
+		db := setupTestDB(t)
+		service := newTestService(db)
+
+		_, err := fieldpolicy.NewService(db).CreatePolicies(&fieldpolicy.PolicyCreateRequest{
+			SchemaID: "schema-123",
+			Records: []fieldpolicy.PolicyCreateRequestRecord{
+				{FieldName: "field1", Source: fieldpolicy.SourcePrimary, RequiresAllowlist: new(false), RequiresConsent: new(true), Owner: new(fieldpolicy.OwnerCitizen)},
+			},
+		})
+		require.NoError(t, err)
+
+		// The field needs no grant: the app's grant request names it and grants nothing.
+		_, err = service.CreateAccessGrants(&grant.AccessGrantCreateRequest{
+			ApplicationID:   "app-123",
+			ApplicationName: "Passport Application",
+			GrantDuration:   grant.GrantDurationTypeOneMonth,
+		})
+		require.NoError(t, err)
+
+		resp, err := service.GetPolicyDecision(t.Context(), &decision.PolicyDecisionRequest{
+			ApplicationID:  "app-123",
+			RequiredFields: []decision.PolicyDecisionRequestRecord{{FieldName: "field1", SchemaID: "schema-123"}},
+		})
+		require.NoError(t, err)
+		assert.True(t, resp.AppRequiresOwnerConsent)
+		assert.Equal(t, new("Passport Application"), resp.AppName)
 	})
 
 	t.Run("GetPolicyDecision_OpenFieldWithoutAllowList", func(t *testing.T) {

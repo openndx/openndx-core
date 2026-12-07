@@ -71,4 +71,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_access_grants_active
 CREATE INDEX IF NOT EXISTS idx_access_grants_application
     ON access_grants(application_id, schema_id);
 
+-- The name each application is registered under in the Portal Backend, keyed
+-- by its OIDC client_id like access_grants. The Portal Backend sends it with
+-- the application's grants. Owners see it when their consent is asked.
+CREATE TABLE IF NOT EXISTS applications (
+    application_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 COMMIT;

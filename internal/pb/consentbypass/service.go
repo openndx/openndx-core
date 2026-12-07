@@ -78,11 +78,12 @@ func (s *Service) Grant(ctx context.Context, applicationID string, req *GrantReq
 
 	// Grants are keyed by the IdP client_id, as for the allow-list.
 	resp, err := s.policyService.CreateAccessGrants(policy.AccessGrantCreateRequest{
-		ApplicationID: *app.IdpClientID,
-		Records:       req.Fields,
-		GrantDuration: req.GrantDuration,
-		ConsentBypass: true,
-		LegalBasis:    req.LegalBasis,
+		ApplicationID:   *app.IdpClientID,
+		ApplicationName: app.ApplicationName,
+		Records:         req.Fields,
+		GrantDuration:   req.GrantDuration,
+		ConsentBypass:   true,
+		LegalBasis:      req.LegalBasis,
 	})
 	if err != nil {
 		return nil, err

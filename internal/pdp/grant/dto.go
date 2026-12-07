@@ -15,12 +15,16 @@ type AccessGrantCreateRequestRecord struct {
 //
 // With ConsentBypass set, the grants are consent bypass grants: LegalBasis is
 // required, and every field must ask for the owner's consent.
+//
+// ApplicationName, when set, is recorded as the application's name, even when
+// Records is empty. Decisions that ask for the owner's consent return it.
 type AccessGrantCreateRequest struct {
-	ApplicationID string                           `json:"applicationId"`
-	Records       []AccessGrantCreateRequestRecord `json:"records"`
-	GrantDuration GrantDurationType                `json:"grantDuration"`
-	ConsentBypass bool                             `json:"consentBypass,omitempty"`
-	LegalBasis    string                           `json:"legalBasis,omitempty"`
+	ApplicationID   string                           `json:"applicationId"`
+	ApplicationName string                           `json:"applicationName,omitempty"`
+	Records         []AccessGrantCreateRequestRecord `json:"records"`
+	GrantDuration   GrantDurationType                `json:"grantDuration"`
+	ConsentBypass   bool                             `json:"consentBypass,omitempty"`
+	LegalBasis      string                           `json:"legalBasis,omitempty"`
 }
 
 // AccessGrantResponse is one access grant.

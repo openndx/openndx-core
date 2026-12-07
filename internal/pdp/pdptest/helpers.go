@@ -73,5 +73,16 @@ func SetupTestDB(t *testing.T) *gorm.DB {
 		t.Fatalf("Failed to create access_grants index: %v", err)
 	}
 
+	createApplicationsSQL := `
+		CREATE TABLE IF NOT EXISTS applications (
+			application_id TEXT PRIMARY KEY,
+			name TEXT NOT NULL,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+		)
+	`
+	if err := db.Exec(createApplicationsSQL).Error; err != nil {
+		t.Fatalf("Failed to create applications table: %v", err)
+	}
+
 	return db
 }

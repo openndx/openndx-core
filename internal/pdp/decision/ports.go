@@ -37,10 +37,14 @@ type FieldReader interface {
 }
 
 // GrantReader reads an application's active grants for the fields a decision
-// is asked about. *grant.Service implements it.
+// is asked about, and the name the application is registered under.
+// *grant.Service implements it.
 type GrantReader interface {
 	// ActiveGrants returns the application's active grants for the named
 	// fields, in no particular order, expired ones included. A field can have
 	// both a plain and a consent bypass grant.
 	ActiveGrants(ctx context.Context, applicationID string, keys []FieldKey) ([]FieldGrant, error)
+	// ApplicationName returns the name the application is registered under,
+	// or "" when none has been recorded.
+	ApplicationName(ctx context.Context, applicationID string) (string, error)
 }

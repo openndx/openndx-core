@@ -100,6 +100,8 @@ func TestApplicationService_CreateApplication(t *testing.T) {
 		// presents from the token), not the portal's random ApplicationID UUID. See #447.
 		assert.Equal(t, "POST /api/v1/policy/grants", capturedRequest)
 		assert.Equal(t, "mock-client-id", capturedAllowList.ApplicationID)
+		// The PDP returns the registered name for the owner to see when asked for consent.
+		assert.Equal(t, "Test Application", capturedAllowList.ApplicationName)
 
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -243,6 +245,8 @@ func TestApplicationService_CreateApplication_ExternallyProvisioned(t *testing.T
 
 		// The allow-list must be keyed by the caller-supplied client ID.
 		assert.Equal(t, idpClientID, capturedAllowList.ApplicationID)
+		// The PDP gets the name registered here, whatever the IdP client is called.
+		assert.Equal(t, "Manually Onboarded App", capturedAllowList.ApplicationName)
 
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -468,6 +472,7 @@ func TestApplicationService_UpdateApplicationPolicy(t *testing.T) {
 
 		// The allow-list is keyed by the IdP client_id, not the portal application ID.
 		assert.Equal(t, clientID, capturedAllowList.ApplicationID)
+		assert.Equal(t, "Test Application", capturedAllowList.ApplicationName)
 		// GrantDuration defaults to one month when the request omits it.
 		assert.Equal(t, policy.GrantDurationTypeOneMonth, capturedAllowList.GrantDuration)
 
