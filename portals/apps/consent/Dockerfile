@@ -4,7 +4,7 @@
 # Build Stage
 # Pinned to $BUILDPLATFORM: the build emits only static assets, the same for
 # every platform, so it runs once and natively.
-FROM --platform=$BUILDPLATFORM node:24-alpine3.24 AS build
+FROM --platform=$BUILDPLATFORM node:26-alpine3.24 AS build
 
 # Enable pnpm (version pinned via the workspace root's "packageManager" field)
 RUN corepack enable
