@@ -18,6 +18,10 @@ import (
 	"gorm.io/gorm"
 )
 
+// compensationTimeout bounds saga rollback calls so cleanup completes even
+// when the triggering request context has been canceled.
+const compensationTimeout = 10 * time.Second
+
 // Service handles application-related operations
 type Service struct {
 	db            *gorm.DB
@@ -103,16 +107,18 @@ func (s *Service) CreateApplication(ctx context.Context, req *CreateApplicationR
 		// the ones who created it there - an externally provisioned client
 		// isn't ours to delete.
 		if !externallyProvisioned {
-			if deleteErr := s.idp.DeleteApplication(ctx, *idpApplicationID); deleteErr != nil {
+			compCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), compensationTimeout)
+			defer cancel()
+			if deleteErr := s.idp.DeleteApplication(compCtx, *idpApplicationID); deleteErr != nil {
 				// Log the compensation failure - this needs monitoring
-				slog.ErrorContext(ctx, "Failed to compensate application creation",
+				slog.ErrorContext(compCtx, "Failed to compensate application creation",
 					"applicationID", application.ApplicationID,
 					"originalError", err,
 					"compensationError", deleteErr)
 				// Return both errors for visibility
 				return nil, fmt.Errorf("failed to create application: %w, and failed to compensate: %w", err, deleteErr)
 			}
-			slog.InfoContext(ctx, "Successfully compensated application creation", "applicationID", application.ApplicationID)
+			slog.InfoContext(compCtx, "Successfully compensated application creation", "applicationID", application.ApplicationID)
 		}
 		return nil, fmt.Errorf("failed to create application: %w", err)
 	}
@@ -131,16 +137,20 @@ func (s *Service) CreateApplication(ctx context.Context, req *CreateApplicationR
 		GrantDuration: policy.GrantDurationTypeOneMonth, // Default duration
 	}
 
-	_, err := s.policyService.CreateAccessGrants(policyReq)
+	_, err := s.policyService.CreateAccessGrants(ctx, policyReq)
 	if err != nil {
-		// Compensation: Attempt both cleanup operations regardless of individual failures
-		// This ensures we don't leave orphaned resources in either system
+		// Compensation: Attempt both cleanup operations regardless of individual failures,
+		// giving each its own bounded detached context so a slow DB delete cannot exhaust
+		// the timeout before IdP cleanup runs.
+		baseCompCtx := context.WithoutCancel(ctx)
 		var dbDeleteErr, idpDeleteErr error
 
 		// Attempt to delete from database
-		dbDeleteErr = s.db.Delete(&application).Error
+		dbCtx, dbCancel := context.WithTimeout(baseCompCtx, compensationTimeout)
+		dbDeleteErr = s.db.WithContext(dbCtx).Delete(&application).Error
+		dbCancel()
 		if dbDeleteErr != nil {
-			slog.ErrorContext(ctx, "Failed to delete application from database during compensation",
+			slog.ErrorContext(baseCompCtx, "Failed to delete application from database during compensation",
 				"applicationID", application.ApplicationID,
 				"originalError", err,
 				"compensationError", dbDeleteErr)
@@ -150,9 +160,11 @@ func (s *Service) CreateApplication(ctx context.Context, req *CreateApplicationR
 		// but only if we created it there; an externally provisioned client
 		// isn't ours to delete.
 		if !externallyProvisioned {
-			idpDeleteErr = s.idp.DeleteApplication(ctx, *application.IdpApplicationID)
+			idpCtx, idpCancel := context.WithTimeout(baseCompCtx, compensationTimeout)
+			idpDeleteErr = s.idp.DeleteApplication(idpCtx, *application.IdpApplicationID)
+			idpCancel()
 			if idpDeleteErr != nil {
-				slog.ErrorContext(ctx, "Failed to delete application from IDP during compensation",
+				slog.ErrorContext(baseCompCtx, "Failed to delete application from IDP during compensation",
 					"applicationID", application.ApplicationID,
 					"idpApplicationID", *application.IdpApplicationID,
 					"originalError", err,
@@ -169,7 +181,7 @@ func (s *Service) CreateApplication(ctx context.Context, req *CreateApplicationR
 			return nil, fmt.Errorf("failed to update allow list: %w, and failed to compensate IDP deletion: %w", err, idpDeleteErr)
 		}
 
-		slog.InfoContext(ctx, "Successfully compensated application creation", "applicationID", application.ApplicationID)
+		slog.InfoContext(baseCompCtx, "Successfully compensated application creation", "applicationID", application.ApplicationID)
 		return nil, fmt.Errorf("failed to update allow list: %w", err)
 	}
 
@@ -257,7 +269,7 @@ func (s *Service) UpdateApplicationPolicy(ctx context.Context, applicationID str
 		GrantDuration: grantDuration,
 	}
 
-	if _, err := s.policyService.CreateAccessGrants(policyReq); err != nil {
+	if _, err := s.policyService.CreateAccessGrants(ctx, policyReq); err != nil {
 		return nil, fmt.Errorf("failed to update allow list: %w", err)
 	}
 
@@ -495,16 +507,19 @@ func (s *Service) UpdateApplicationSubmission(ctx context.Context, submissionID 
 
 		_, err := s.CreateApplication(ctx, &createApplicationRequest)
 		if err != nil {
-			// Compensation: Update submission status back to pending
+			// Compensation: Update submission status back to pending using a
+			// non-canceled context so rollback still runs if the request was canceled.
+			compCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), compensationTimeout)
+			defer cancel()
 			submission.Status = string(kernel.StatusPending)
-			if updateErr := s.db.WithContext(ctx).Save(&submission).Error; updateErr != nil {
-				slog.ErrorContext(ctx, "Failed to compensate submission status after application creation failure",
+			if updateErr := s.db.WithContext(compCtx).Save(&submission).Error; updateErr != nil {
+				slog.ErrorContext(compCtx, "Failed to compensate submission status after application creation failure",
 					"submissionID", submission.SubmissionID,
 					"originalError", err,
 					"compensationError", updateErr)
 				return nil, fmt.Errorf("failed to create application from approved submission: %w, and failed to compensate submission status: %w", err, updateErr)
 			}
-			slog.InfoContext(ctx, "Successfully compensated submission status after application creation failure", "submissionID", submission.SubmissionID)
+			slog.InfoContext(compCtx, "Successfully compensated submission status after application creation failure", "submissionID", submission.SubmissionID)
 			return nil, fmt.Errorf("failed to create application from approved submission: %w", err)
 		}
 	}

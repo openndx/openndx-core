@@ -43,7 +43,7 @@ func (s *Service) CreateMember(ctx context.Context, req *CreateMemberRequest) (*
 		PhoneNumber: req.PhoneNumber,
 		OuID:        req.OuID,
 	}
-	if err := s.db.Create(&member).Error; err != nil {
+	if err := s.db.WithContext(ctx).Create(&member).Error; err != nil {
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
 			return nil, ErrMemberAlreadyExists
 		}
@@ -57,7 +57,7 @@ func (s *Service) CreateMember(ctx context.Context, req *CreateMemberRequest) (*
 // UpdateMember updates an existing Member. The OU link cannot be changed.
 func (s *Service) UpdateMember(ctx context.Context, memberID string, req *UpdateMemberRequest) (*MemberResponse, error) {
 	var member Member
-	err := s.db.First(&member, "member_id = ?", memberID).Error
+	err := s.db.WithContext(ctx).First(&member, "member_id = ?", memberID).Error
 	if err != nil {
 		return nil, fmt.Errorf("member not found: %w", err)
 	}
@@ -72,7 +72,7 @@ func (s *Service) UpdateMember(ctx context.Context, memberID string, req *Update
 		member.PhoneNumber = *req.PhoneNumber
 	}
 
-	if err := s.db.Save(&member).Error; err != nil {
+	if err := s.db.WithContext(ctx).Save(&member).Error; err != nil {
 		return nil, fmt.Errorf("failed to update member in database: %w", err)
 	}
 
@@ -83,7 +83,7 @@ func (s *Service) UpdateMember(ctx context.Context, memberID string, req *Update
 // GetMember retrieves a Member by ID
 func (s *Service) GetMember(ctx context.Context, memberID string) (*MemberResponse, error) {
 	var member Member
-	err := s.db.Where("member_id = ?", memberID).First(&member).Error
+	err := s.db.WithContext(ctx).Where("member_id = ?", memberID).First(&member).Error
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch member: %w", err)
 	}
@@ -106,7 +106,7 @@ func (s *Service) GetAllMembers(ctx context.Context, ouID *string) ([]MemberResp
 // unit, or an empty list if there is none
 func (s *Service) getMembersByOuID(ctx context.Context, ouID string) ([]MemberResponse, error) {
 	var member Member
-	err := s.db.Where("ou_id = ?", ouID).First(&member).Error
+	err := s.db.WithContext(ctx).Where("ou_id = ?", ouID).First(&member).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return []MemberResponse{}, nil
@@ -120,7 +120,7 @@ func (s *Service) getMembersByOuID(ctx context.Context, ouID string) ([]MemberRe
 // getAllMembers retrieves all members
 func (s *Service) getAllMembers(ctx context.Context) ([]MemberResponse, error) {
 	var members []Member
-	err := s.db.Find(&members).Error
+	err := s.db.WithContext(ctx).Find(&members).Error
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch members: %w", err)
 	}

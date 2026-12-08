@@ -5,6 +5,7 @@ package schema
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"net/http"
 	"testing"
@@ -52,7 +53,7 @@ func TestSchemaService_CreateSchema_WithFields(t *testing.T) {
 			},
 		}
 
-		resp, err := service.CreateSchema(req)
+		resp, err := service.CreateSchema(context.Background(), req)
 
 		assert.NoError(t, err)
 		assert.NotNil(t, resp)
@@ -96,7 +97,7 @@ func TestSchemaService_CreateSchema_WithFields(t *testing.T) {
 			},
 		}
 
-		resp, err := service.CreateSchema(req)
+		resp, err := service.CreateSchema(context.Background(), req)
 
 		assert.Error(t, err)
 		assert.Nil(t, resp)
@@ -132,7 +133,7 @@ func TestSchemaService_UpdateSchema(t *testing.T) {
 			SDL:        &newSDL,
 		}
 
-		result, err := service.UpdateSchema(schemaID, req)
+		result, err := service.UpdateSchema(context.Background(), schemaID, req)
 
 		assert.NoError(t, err)
 		assert.NotNil(t, result)
@@ -161,7 +162,7 @@ func TestSchemaService_UpdateSchema(t *testing.T) {
 			SchemaName: &newName,
 		}
 
-		result, err := service.UpdateSchema("non-existent-id", req)
+		result, err := service.UpdateSchema(context.Background(), "non-existent-id", req)
 
 		assert.Error(t, err)
 		assert.Nil(t, result)
@@ -188,7 +189,7 @@ func TestSchemaService_GetSchema(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"schema_id", "schema_name", "schema_description", "sdl", "endpoint", "member_id", "version", "created_at", "updated_at"}).
 				AddRow(schemaID, "Test Schema", desc, "type Query { test: String }", "http://example.com", "member-123", string(kernel.ActiveVersion), time.Now(), time.Now()))
 
-		result, err := service.GetSchema(schemaID)
+		result, err := service.GetSchema(context.Background(), schemaID)
 
 		assert.NoError(t, err)
 		assert.NotNil(t, result)
@@ -212,7 +213,7 @@ func TestSchemaService_GetSchema(t *testing.T) {
 			WithArgs("non-existent-id", 1).
 			WillReturnError(gorm.ErrRecordNotFound)
 
-		result, err := service.GetSchema("non-existent-id")
+		result, err := service.GetSchema(context.Background(), "non-existent-id")
 
 		assert.Error(t, err)
 		assert.Nil(t, result)
@@ -236,7 +237,7 @@ func TestSchemaService_GetSchemas(t *testing.T) {
 				AddRow("sch_1", "Schema 1", "type Query { test1: String }", "http://example.com", "member-1", string(kernel.ActiveVersion), time.Now(), time.Now()).
 				AddRow("sch_2", "Schema 2", "type Query { test2: String }", "http://example.com", "member-2", string(kernel.ActiveVersion), time.Now(), time.Now()))
 
-		result, err := service.GetSchemas(nil)
+		result, err := service.GetSchemas(context.Background(), nil)
 
 		assert.NoError(t, err)
 		assert.Len(t, result, 2)
@@ -259,7 +260,7 @@ func TestSchemaService_GetSchemas(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"schema_id", "schema_name", "sdl", "endpoint", "member_id", "version", "created_at", "updated_at"}).
 				AddRow("sch_1", "Schema 1", "type Query { test1: String }", "http://example.com", memberID, string(kernel.ActiveVersion), time.Now(), time.Now()))
 
-		result, err := service.GetSchemas(&memberID)
+		result, err := service.GetSchemas(context.Background(), &memberID)
 
 		assert.NoError(t, err)
 		assert.Len(t, result, 1)
@@ -300,7 +301,7 @@ func TestSchemaService_CreateSchemaSubmission(t *testing.T) {
 			MemberID:          memberID,
 		}
 
-		result, err := service.CreateSchemaSubmission(req)
+		result, err := service.CreateSchemaSubmission(context.Background(), req)
 
 		assert.NoError(t, err)
 		assert.NotNil(t, result)
@@ -334,7 +335,7 @@ func TestSchemaService_CreateSchemaSubmission(t *testing.T) {
 			MemberID:          "non-existent-member",
 		}
 
-		result, err := service.CreateSchemaSubmission(req)
+		result, err := service.CreateSchemaSubmission(context.Background(), req)
 
 		assert.Error(t, err)
 		assert.Nil(t, result)
@@ -371,7 +372,7 @@ func TestSchemaService_UpdateSchemaSubmission(t *testing.T) {
 			SDL:        &newSDL,
 		}
 
-		result, err := service.UpdateSchemaSubmission(submissionID, req)
+		result, err := service.UpdateSchemaSubmission(context.Background(), submissionID, req)
 
 		assert.NoError(t, err)
 		assert.NotNil(t, result)
@@ -397,7 +398,7 @@ func TestSchemaService_UpdateSchemaSubmission(t *testing.T) {
 
 		updatedName := "Updated"
 		req := &UpdateSchemaSubmissionRequest{SchemaName: &updatedName}
-		result, err := service.UpdateSchemaSubmission("non-existent", req)
+		result, err := service.UpdateSchemaSubmission(context.Background(), "non-existent", req)
 
 		assert.Error(t, err)
 		assert.Nil(t, result)
@@ -423,7 +424,7 @@ func TestSchemaService_UpdateSchemaSubmission(t *testing.T) {
 
 		emptySDL := ""
 		req := &UpdateSchemaSubmissionRequest{SDL: &emptySDL}
-		result, err := service.UpdateSchemaSubmission(submissionID, req)
+		result, err := service.UpdateSchemaSubmission(context.Background(), submissionID, req)
 
 		assert.Error(t, err)
 		assert.Nil(t, result)
@@ -449,7 +450,7 @@ func TestSchemaService_GetSchemaSubmission(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"submission_id", "schema_name", "sdl", "schema_endpoint", "member_id", "status", "created_at", "updated_at"}).
 				AddRow(submissionID, "Test Submission", "type Query { test: String }", "http://example.com", "member-123", string(kernel.StatusPending), time.Now(), time.Now()))
 
-		result, err := service.GetSchemaSubmission(submissionID)
+		result, err := service.GetSchemaSubmission(context.Background(), submissionID)
 
 		assert.NoError(t, err)
 		assert.NotNil(t, result)
@@ -473,7 +474,7 @@ func TestSchemaService_GetSchemaSubmission(t *testing.T) {
 			WithArgs("non-existent", 1).
 			WillReturnError(gorm.ErrRecordNotFound)
 
-		result, err := service.GetSchemaSubmission("non-existent")
+		result, err := service.GetSchemaSubmission(context.Background(), "non-existent")
 
 		assert.Error(t, err)
 		assert.Nil(t, result)
@@ -501,7 +502,7 @@ func TestSchemaService_GetSchemaSubmissions(t *testing.T) {
 		// Since PreviousSchemaID is nil in test data, schema preload is skipped
 		mock.ExpectQuery(`SELECT .* FROM "members"`).WillReturnRows(sqlmock.NewRows([]string{"member_id", "name", "email"}))
 
-		result, err := service.GetSchemaSubmissions(nil, nil)
+		result, err := service.GetSchemaSubmissions(context.Background(), nil, nil)
 
 		assert.NoError(t, err)
 		assert.Len(t, result, 2)
@@ -528,7 +529,7 @@ func TestSchemaService_GetSchemaSubmissions(t *testing.T) {
 		// Since PreviousSchemaID is nil in test data, schema preload is skipped
 		mock.ExpectQuery(`SELECT .* FROM "members"`).WillReturnRows(sqlmock.NewRows([]string{"member_id", "name", "email"}))
 
-		result, err := service.GetSchemaSubmissions(&memberID, nil)
+		result, err := service.GetSchemaSubmissions(context.Background(), &memberID, nil)
 
 		assert.NoError(t, err)
 		assert.Len(t, result, 1)
@@ -556,7 +557,7 @@ func TestSchemaService_GetSchemaSubmissions(t *testing.T) {
 		// Since PreviousSchemaID is nil in test data, schema preload is skipped
 		mock.ExpectQuery(`SELECT .* FROM "members"`).WillReturnRows(sqlmock.NewRows([]string{"member_id", "name", "email"}))
 
-		result, err := service.GetSchemaSubmissions(nil, &statusFilter)
+		result, err := service.GetSchemaSubmissions(context.Background(), nil, &statusFilter)
 
 		assert.NoError(t, err)
 		assert.Len(t, result, 1)
@@ -583,7 +584,7 @@ func TestSchemaService_CreateSchema_EdgeCases(t *testing.T) {
 
 		// Neither sdl nor fields provided - must fail validation before
 		// touching the database or PDP at all.
-		_, err := service.CreateSchema(req)
+		_, err := service.CreateSchema(context.Background(), req)
 
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "exactly one of sdl or fields must be provided")
@@ -606,7 +607,7 @@ func TestSchemaService_CreateSchema_EdgeCases(t *testing.T) {
 		}
 
 		// Providing both is ambiguous and must also fail validation upfront.
-		_, err := service.CreateSchema(req)
+		_, err := service.CreateSchema(context.Background(), req)
 
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "exactly one of sdl or fields must be provided")
@@ -648,7 +649,7 @@ func TestSchemaService_CreateSchema_EdgeCases(t *testing.T) {
 		}
 
 		// This tests the compensation path when PDP fails
-		_, err := service.CreateSchema(req)
+		_, err := service.CreateSchema(context.Background(), req)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to compensate")
 
@@ -683,7 +684,7 @@ func TestSchemaService_UpdateSchema_EdgeCases(t *testing.T) {
 			SchemaName: &newName,
 		}
 
-		result, err := service.UpdateSchema(schemaID, req)
+		result, err := service.UpdateSchema(context.Background(), schemaID, req)
 
 		assert.NoError(t, err)
 		assert.NotNil(t, result)
@@ -728,7 +729,7 @@ func TestSchemaService_UpdateSchema_EdgeCases(t *testing.T) {
 			Version:    &newVersion,
 		}
 
-		result, err := service.UpdateSchema(schemaID, req)
+		result, err := service.UpdateSchema(context.Background(), schemaID, req)
 
 		assert.NoError(t, err)
 		assert.NotNil(t, result)
@@ -778,7 +779,7 @@ func TestSchemaService_CreateSchemaSubmission_EdgeCases(t *testing.T) {
 			PreviousSchemaID: &previousSchemaID,
 		}
 
-		result, err := service.CreateSchemaSubmission(req)
+		result, err := service.CreateSchemaSubmission(context.Background(), req)
 
 		assert.NoError(t, err)
 		assert.NotNil(t, result)
@@ -818,12 +819,75 @@ func TestSchemaService_CreateSchemaSubmission_EdgeCases(t *testing.T) {
 			PreviousSchemaID: &invalidSchemaID,
 		}
 
-		result, err := service.CreateSchemaSubmission(req)
+		result, err := service.CreateSchemaSubmission(context.Background(), req)
 
 		assert.Error(t, err)
 		assert.Nil(t, result)
 		assert.Contains(t, err.Error(), "previous schema not found")
 
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func TestSchemaService_ContextPropagation(t *testing.T) {
+	t.Run("GetSchema_CanceledContext", func(t *testing.T) {
+		db, mock, cleanup := dbtest.SetupMockDB(t)
+		defer cleanup()
+
+		service := NewService(db, policy.NewClient("http://mock-pdp"))
+
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		result, err := service.GetSchema(ctx, "sch_123")
+
+		assert.Error(t, err)
+		assert.ErrorIs(t, err, context.Canceled)
+		assert.Nil(t, result)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("CreateSchema_CompensationSurvivesCanceledContext", func(t *testing.T) {
+		db, mock, cleanup := dbtest.SetupMockDB(t)
+		defer cleanup()
+
+		ctx, cancel := context.WithCancel(context.Background())
+
+		// Cancel the request context when the PDP call is in flight, simulating
+		// a client disconnect after the DB insert already succeeded.
+		mockTransport := &MockRoundTripper{
+			RoundTripFunc: func(req *http.Request) (*http.Response, error) {
+				cancel()
+				return nil, req.Context().Err()
+			},
+		}
+		pdpService := policy.NewClient("http://mock-pdp")
+		pdpService.HTTPClient = &http.Client{Transport: mockTransport}
+
+		service := NewService(db, pdpService)
+
+		mock.ExpectQuery(`INSERT INTO "schemas"`).
+			WillReturnRows(sqlmock.NewRows([]string{"schema_id"}).AddRow("sch_123"))
+		// sqlmock rejects statements whose context is canceled, so this DELETE
+		// only succeeds if compensation detaches from the canceled request ctx.
+		mock.ExpectExec(`DELETE FROM "schemas"`).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		req := &CreateSchemaRequest{
+			SchemaName: "Direct Fields Schema",
+			Endpoint:   "http://example.com/graphql",
+			MemberID:   "member-123",
+			Fields: []policy.FieldPolicyCreateRequestRecord{
+				{FieldName: "email", Source: policy.SourcePrimary, RequiresAllowlist: new(true), RequiresConsent: new(false)},
+			},
+		}
+
+		resp, err := service.CreateSchema(ctx, req)
+
+		assert.Error(t, err)
+		assert.ErrorIs(t, err, context.Canceled)
+		assert.NotContains(t, err.Error(), "failed to compensate")
+		assert.Nil(t, resp)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }

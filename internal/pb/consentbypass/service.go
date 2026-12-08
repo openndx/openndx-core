@@ -77,7 +77,7 @@ func (s *Service) Grant(ctx context.Context, applicationID string, req *GrantReq
 	}
 
 	// Grants are keyed by the IdP client_id, as for the allow-list.
-	resp, err := s.policyService.CreateAccessGrants(policy.AccessGrantCreateRequest{
+	resp, err := s.policyService.CreateAccessGrants(ctx, policy.AccessGrantCreateRequest{
 		ApplicationID: *app.IdpClientID,
 		Records:       req.Fields,
 		GrantDuration: req.GrantDuration,
@@ -109,7 +109,7 @@ func (s *Service) List(ctx context.Context, applicationID, status string) ([]Gra
 		filter.ApplicationID = *app.IdpClientID
 	}
 
-	resp, err := s.policyService.ListAccessGrants(filter)
+	resp, err := s.policyService.ListAccessGrants(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +134,7 @@ func (s *Service) List(ctx context.Context, applicationID, status string) ([]Gra
 // Revoke revokes an active consent bypass grant. A plain grant's ID is not
 // found, so this can't revoke allow-list access.
 func (s *Service) Revoke(ctx context.Context, grantID string) (*Grant, error) {
-	existing, err := s.policyService.GetAccessGrant(grantID)
+	existing, err := s.policyService.GetAccessGrant(ctx, grantID)
 	var pdpErr *policy.Error
 	if errors.As(err, &pdpErr) && pdpErr.StatusCode == http.StatusNotFound {
 		return nil, fmt.Errorf("%w: %s", ErrGrantNotFound, grantID)
@@ -146,7 +146,7 @@ func (s *Service) Revoke(ctx context.Context, grantID string) (*Grant, error) {
 		return nil, fmt.Errorf("%w: %s", ErrGrantNotFound, grantID)
 	}
 
-	grant, err := s.policyService.RevokeAccessGrant(grantID)
+	grant, err := s.policyService.RevokeAccessGrant(ctx, grantID)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +160,7 @@ func (s *Service) Revoke(ctx context.Context, grantID string) (*Grant, error) {
 	case err == nil:
 		applicationID = app.ApplicationID
 	case !errors.Is(err, gorm.ErrRecordNotFound):
-		slog.Warn("Consent bypass revoked, but application lookup failed", "grantId", grantID, "error", err)
+		slog.WarnContext(ctx, "Consent bypass revoked, but application lookup failed", "grantId", grantID, "error", err)
 	}
 	response := toGrant(*grant, applicationID)
 	return &response, nil

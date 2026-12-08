@@ -243,3 +243,14 @@ func TestGetAllMembers(t *testing.T) {
 		assert.Empty(t, result)
 	})
 }
+
+func TestGetMember_CanceledContext(t *testing.T) {
+	service, _ := newSQLiteService(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	result, err := service.GetMember(ctx, "mem_123")
+
+	assert.ErrorIs(t, err, context.Canceled)
+	assert.Nil(t, result)
+}

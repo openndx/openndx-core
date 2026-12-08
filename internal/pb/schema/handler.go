@@ -43,7 +43,7 @@ func (h *Handler) GetAllSchemaSubmissions(w http.ResponseWriter, r *http.Request
 		memberId = callerMemberID
 	}
 
-	submissions, err := h.service.GetSchemaSubmissions(&memberId, &statusFilter)
+	submissions, err := h.service.GetSchemaSubmissions(r.Context(), &memberId, &statusFilter)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -60,7 +60,7 @@ func (h *Handler) GetAllSchemaSubmissions(w http.ResponseWriter, r *http.Request
 func (h *Handler) GetSchemaSubmission(w http.ResponseWriter, r *http.Request) {
 	submissionId := r.PathValue("submissionId")
 
-	submission, err := h.service.GetSchemaSubmission(submissionId)
+	submission, err := h.service.GetSchemaSubmission(r.Context(), submissionId)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusNotFound, err.Error())
 		return
@@ -98,7 +98,7 @@ func (h *Handler) CreateSchemaSubmission(w http.ResponseWriter, r *http.Request)
 		req.MemberID = callerMemberID
 	}
 
-	submission, err := h.service.CreateSchemaSubmission(&req)
+	submission, err := h.service.CreateSchemaSubmission(r.Context(), &req)
 	if err != nil {
 		// Log audit event for failure
 		middleware.LogAuditEvent(r, string(middleware.ResourceTypeSchemaSubmissions), nil, string(middleware.AuditStatusFailure))
@@ -118,7 +118,7 @@ func (h *Handler) UpdateSchemaSubmission(w http.ResponseWriter, r *http.Request)
 	submissionId := r.PathValue("submissionId")
 
 	// Get existing submission to check ownership
-	existingSubmission, err := h.service.GetSchemaSubmission(submissionId)
+	existingSubmission, err := h.service.GetSchemaSubmission(r.Context(), submissionId)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusNotFound, err.Error())
 		return
@@ -135,7 +135,7 @@ func (h *Handler) UpdateSchemaSubmission(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	submission, err := h.service.UpdateSchemaSubmission(submissionId, &req)
+	submission, err := h.service.UpdateSchemaSubmission(r.Context(), submissionId, &req)
 	if err != nil {
 		// Log audit event for failure
 		middleware.LogAuditEvent(r, string(middleware.ResourceTypeSchemaSubmissions), &existingSubmission.SubmissionID, string(middleware.AuditStatusFailure))
@@ -166,7 +166,7 @@ func (h *Handler) GetAllSchemas(w http.ResponseWriter, r *http.Request) {
 		memberId = callerMemberID
 	}
 
-	schemas, err := h.service.GetSchemas(&memberId)
+	schemas, err := h.service.GetSchemas(r.Context(), &memberId)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -183,7 +183,7 @@ func (h *Handler) GetAllSchemas(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) GetSchema(w http.ResponseWriter, r *http.Request) {
 	schemaId := r.PathValue("schemaId")
 
-	schema, err := h.service.GetSchema(schemaId)
+	schema, err := h.service.GetSchema(r.Context(), schemaId)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusNotFound, err.Error())
 		return
@@ -215,7 +215,7 @@ func (h *Handler) CreateSchema(w http.ResponseWriter, r *http.Request) {
 		req.MemberID = callerMemberID
 	}
 
-	schema, err := h.service.CreateSchema(&req)
+	schema, err := h.service.CreateSchema(r.Context(), &req)
 	if err != nil {
 		// Log audit event for failure
 		middleware.LogAuditEvent(r, string(middleware.ResourceTypeSchemas), nil, string(middleware.AuditStatusFailure))
@@ -239,7 +239,7 @@ func (h *Handler) UpdateSchema(w http.ResponseWriter, r *http.Request) {
 	schemaId := r.PathValue("schemaId")
 
 	// Get existing schema to check ownership
-	existingSchema, err := h.service.GetSchema(schemaId)
+	existingSchema, err := h.service.GetSchema(r.Context(), schemaId)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusNotFound, err.Error())
 		return
@@ -256,7 +256,7 @@ func (h *Handler) UpdateSchema(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	schema, err := h.service.UpdateSchema(schemaId, &req)
+	schema, err := h.service.UpdateSchema(r.Context(), schemaId, &req)
 	if err != nil {
 		// Log audit event for failure
 		middleware.LogAuditEvent(r, string(middleware.ResourceTypeSchemas), &existingSchema.SchemaID, string(middleware.AuditStatusFailure))
@@ -277,7 +277,7 @@ func (h *Handler) UpdateSchema(w http.ResponseWriter, r *http.Request) {
 // holds allScope, which covers every organization unit. It writes the error
 // response and returns false when access is denied.
 func (h *Handler) authorizeSchemaAccess(w http.ResponseWriter, r *http.Request, schemaId string, allScope string) bool {
-	schema, err := h.service.GetSchema(schemaId)
+	schema, err := h.service.GetSchema(r.Context(), schemaId)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusNotFound, err.Error())
 		return false
@@ -298,7 +298,7 @@ func (h *Handler) ListSchemaFieldPolicies(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	list, err := h.service.ListFieldPolicies(schemaId)
+	list, err := h.service.ListFieldPolicies(r.Context(), schemaId)
 	if err != nil {
 		respondWithFieldPolicyError(w, err)
 		return
@@ -332,7 +332,7 @@ func (h *Handler) PatchSchemaFieldPolicy(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	record, err := h.service.PatchFieldPolicy(schemaId, id, &req)
+	record, err := h.service.PatchFieldPolicy(r.Context(), schemaId, id, &req)
 	if err != nil {
 		// Log audit event for failure
 		middleware.LogAuditEvent(r, string(middleware.ResourceTypeSchemas), &schemaId, string(middleware.AuditStatusFailure))
@@ -355,7 +355,7 @@ func (h *Handler) DeleteSchemaFieldPolicy(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if err := h.service.DeleteFieldPolicy(schemaId, id); err != nil {
+	if err := h.service.DeleteFieldPolicy(r.Context(), schemaId, id); err != nil {
 		// Log audit event for failure
 		middleware.LogAuditEvent(r, string(middleware.ResourceTypeSchemas), &schemaId, string(middleware.AuditStatusFailure))
 
@@ -378,7 +378,7 @@ func (h *Handler) RevokeSchemaPolicyAllowListEntry(w http.ResponseWriter, r *htt
 		return
 	}
 
-	if err := h.service.RevokeAllowListEntry(schemaId, id, applicationId); err != nil {
+	if err := h.service.RevokeAllowListEntry(r.Context(), schemaId, id, applicationId); err != nil {
 		// Log audit event for failure
 		middleware.LogAuditEvent(r, string(middleware.ResourceTypeSchemas), &schemaId, string(middleware.AuditStatusFailure))
 

@@ -8,6 +8,7 @@ package policy
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -40,25 +41,25 @@ func NewClient(baseURL string) *Client {
 
 // CreateFieldPolicies sends a request to create field policies in the PDP,
 // parsing the field records out of a GraphQL SDL string.
-func (c *Client) CreateFieldPolicies(schemaId string, sdl string) (*FieldPolicyCreateResponse, error) {
+func (c *Client) CreateFieldPolicies(ctx context.Context, schemaId string, sdl string) (*FieldPolicyCreateResponse, error) {
 	policyRequest, err := newSDLParser().ParseSDLToPolicyRequest(schemaId, sdl)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse SDL: %w", err)
 	}
-	return c.createFieldPolicies(policyRequest)
+	return c.createFieldPolicies(ctx, policyRequest)
 }
 
 // CreateFieldPoliciesFromRecords sends a request to create field policies
 // in the PDP from caller-supplied records directly, skipping SDL/GraphQL
 // parsing entirely.
-func (c *Client) CreateFieldPoliciesFromRecords(schemaId string, records []FieldPolicyCreateRequestRecord) (*FieldPolicyCreateResponse, error) {
-	return c.createFieldPolicies(&FieldPolicyCreateRequest{
+func (c *Client) CreateFieldPoliciesFromRecords(ctx context.Context, schemaId string, records []FieldPolicyCreateRequestRecord) (*FieldPolicyCreateResponse, error) {
+	return c.createFieldPolicies(ctx, &FieldPolicyCreateRequest{
 		SchemaID: schemaId,
 		Records:  records,
 	})
 }
 
-func (c *Client) createFieldPolicies(policyRequest *FieldPolicyCreateRequest) (*FieldPolicyCreateResponse, error) {
+func (c *Client) createFieldPolicies(ctx context.Context, policyRequest *FieldPolicyCreateRequest) (*FieldPolicyCreateResponse, error) {
 	// Marshal request to JSON
 	reqBody, err := json.Marshal(policyRequest)
 	if err != nil {
@@ -66,8 +67,8 @@ func (c *Client) createFieldPolicies(policyRequest *FieldPolicyCreateRequest) (*
 	}
 
 	// Create HTTP request
-	url := fmt.Sprintf("%s/api/v1/policy/fields", c.baseURL)
-	httpReq, err := http.NewRequest("POST", url, bytes.NewBuffer(reqBody))
+	endpoint := fmt.Sprintf("%s/api/v1/policy/fields", c.baseURL)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewBuffer(reqBody))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -82,7 +83,7 @@ func (c *Client) createFieldPolicies(policyRequest *FieldPolicyCreateRequest) (*
 	defer func(Body io.ReadCloser) {
 		err := Body.Close()
 		if err != nil {
-			slog.Error("failed to close response body", "error", err)
+			slog.ErrorContext(ctx, "failed to close response body", "error", err)
 		}
 	}(resp.Body)
 
@@ -96,7 +97,7 @@ func (c *Client) createFieldPolicies(policyRequest *FieldPolicyCreateRequest) (*
 	// Created (it's a creation endpoint), not 200 - see
 	// internal/pdp/fieldpolicy/handler.go.
 	if resp.StatusCode != http.StatusCreated {
-		slog.Error("PDP returned error", "status", resp.StatusCode, "body", string(respBody))
+		slog.ErrorContext(ctx, "PDP returned error", "status", resp.StatusCode, "body", string(respBody))
 		return nil, fmt.Errorf("PDP returned status %d: %s", resp.StatusCode, string(respBody))
 	}
 
@@ -106,25 +107,25 @@ func (c *Client) createFieldPolicies(policyRequest *FieldPolicyCreateRequest) (*
 		return nil, fmt.Errorf("failed to parse response: %w", err)
 	}
 
-	slog.Info("Successfully created field policies in PDP", "schemaId", policyRequest.SchemaID, "recordsCreated", len(response.Records))
+	slog.InfoContext(ctx, "Successfully created field policies in PDP", "schemaId", policyRequest.SchemaID, "recordsCreated", len(response.Records))
 	return &response, nil
 }
 
 // CreateAccessGrants grants an application access to fields in the PDP,
 // renewing any active grant it already holds for a field.
-func (c *Client) CreateAccessGrants(request AccessGrantCreateRequest) (*AccessGrantListResponse, error) {
+func (c *Client) CreateAccessGrants(ctx context.Context, request AccessGrantCreateRequest) (*AccessGrantListResponse, error) {
 	var response AccessGrantListResponse
-	if err := c.doRequest(http.MethodPost, "/api/v1/policy/grants", request, http.StatusOK, &response); err != nil {
+	if err := c.doRequest(ctx, http.MethodPost, "/api/v1/policy/grants", request, http.StatusOK, &response); err != nil {
 		return nil, err
 	}
 
-	slog.Info("Successfully granted access in PDP", "applicationId", request.ApplicationID,
+	slog.InfoContext(ctx, "Successfully granted access in PDP", "applicationId", request.ApplicationID,
 		"consentBypass", request.ConsentBypass, "grants", len(response.Records))
 	return &response, nil
 }
 
 // ListAccessGrants lists the PDP's access grants that match the filter.
-func (c *Client) ListAccessGrants(filter AccessGrantFilter) (*AccessGrantListResponse, error) {
+func (c *Client) ListAccessGrants(ctx context.Context, filter AccessGrantFilter) (*AccessGrantListResponse, error) {
 	query := url.Values{}
 	if filter.ApplicationID != "" {
 		query.Set("applicationId", filter.ApplicationID)
@@ -144,31 +145,31 @@ func (c *Client) ListAccessGrants(filter AccessGrantFilter) (*AccessGrantListRes
 	}
 
 	var response AccessGrantListResponse
-	if err := c.doRequest(http.MethodGet, path, nil, http.StatusOK, &response); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, path, nil, http.StatusOK, &response); err != nil {
 		return nil, err
 	}
 	return &response, nil
 }
 
 // GetAccessGrant reads one access grant from the PDP.
-func (c *Client) GetAccessGrant(id string) (*AccessGrant, error) {
+func (c *Client) GetAccessGrant(ctx context.Context, id string) (*AccessGrant, error) {
 	var response AccessGrant
-	if err := c.doRequest(http.MethodGet, "/api/v1/policy/grants/"+url.PathEscape(id), nil, http.StatusOK, &response); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, "/api/v1/policy/grants/"+url.PathEscape(id), nil, http.StatusOK, &response); err != nil {
 		return nil, err
 	}
 	return &response, nil
 }
 
 // RevokeAccessGrant revokes one active access grant in the PDP.
-func (c *Client) RevokeAccessGrant(id string) (*AccessGrant, error) {
+func (c *Client) RevokeAccessGrant(ctx context.Context, id string) (*AccessGrant, error) {
 	path := "/api/v1/policy/grants/" + url.PathEscape(id) + "/revoke"
 
 	var response AccessGrant
-	if err := c.doRequest(http.MethodPost, path, nil, http.StatusOK, &response); err != nil {
+	if err := c.doRequest(ctx, http.MethodPost, path, nil, http.StatusOK, &response); err != nil {
 		return nil, err
 	}
 
-	slog.Info("Successfully revoked access grant in PDP", "id", id, "applicationId", response.ApplicationID)
+	slog.InfoContext(ctx, "Successfully revoked access grant in PDP", "id", id, "applicationId", response.ApplicationID)
 	return &response, nil
 }
 
@@ -184,11 +185,11 @@ func (e *Error) Error() string {
 }
 
 // ListFieldPolicies lists the field policies of a schema in the PDP
-func (c *Client) ListFieldPolicies(schemaID string) (*FieldPolicyListResponse, error) {
+func (c *Client) ListFieldPolicies(ctx context.Context, schemaID string) (*FieldPolicyListResponse, error) {
 	path := "/api/v1/policy/fields?schemaId=" + url.QueryEscape(schemaID)
 
 	var response FieldPolicyListResponse
-	if err := c.doRequest(http.MethodGet, path, nil, http.StatusOK, &response); err != nil {
+	if err := c.doRequest(ctx, http.MethodGet, path, nil, http.StatusOK, &response); err != nil {
 		return nil, err
 	}
 
@@ -196,33 +197,33 @@ func (c *Client) ListFieldPolicies(schemaID string) (*FieldPolicyListResponse, e
 }
 
 // PatchFieldPolicy updates selected properties of one field policy in the PDP
-func (c *Client) PatchFieldPolicy(id string, request *FieldPolicyPatchRequest) (*FieldPolicyResponse, error) {
+func (c *Client) PatchFieldPolicy(ctx context.Context, id string, request *FieldPolicyPatchRequest) (*FieldPolicyResponse, error) {
 	path := "/api/v1/policy/fields/" + url.PathEscape(id)
 
 	var response FieldPolicyResponse
-	if err := c.doRequest(http.MethodPatch, path, request, http.StatusOK, &response); err != nil {
+	if err := c.doRequest(ctx, http.MethodPatch, path, request, http.StatusOK, &response); err != nil {
 		return nil, err
 	}
 
-	slog.Info("Successfully patched field policy in PDP", "id", id)
+	slog.InfoContext(ctx, "Successfully patched field policy in PDP", "id", id)
 	return &response, nil
 }
 
 // DeleteFieldPolicy deletes one field policy in the PDP
-func (c *Client) DeleteFieldPolicy(id string) error {
+func (c *Client) DeleteFieldPolicy(ctx context.Context, id string) error {
 	path := "/api/v1/policy/fields/" + url.PathEscape(id)
 
-	if err := c.doRequest(http.MethodDelete, path, nil, http.StatusNoContent, nil); err != nil {
+	if err := c.doRequest(ctx, http.MethodDelete, path, nil, http.StatusNoContent, nil); err != nil {
 		return err
 	}
 
-	slog.Info("Successfully deleted field policy in PDP", "id", id)
+	slog.InfoContext(ctx, "Successfully deleted field policy in PDP", "id", id)
 	return nil
 }
 
 // doRequest sends a JSON request to the PDP and decodes the response into out.
 // A response with a status other than expectedStatus is returned as an *Error.
-func (c *Client) doRequest(method, path string, body any, expectedStatus int, out any) error {
+func (c *Client) doRequest(ctx context.Context, method, path string, body any, expectedStatus int, out any) error {
 	var reqBody io.Reader
 	if body != nil {
 		payload, err := json.Marshal(body)
@@ -232,7 +233,7 @@ func (c *Client) doRequest(method, path string, body any, expectedStatus int, ou
 		reqBody = bytes.NewReader(payload)
 	}
 
-	httpReq, err := http.NewRequest(method, c.baseURL+path, reqBody)
+	httpReq, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reqBody)
 	if err != nil {
 		return fmt.Errorf("failed to create request: %w", err)
 	}
@@ -247,7 +248,7 @@ func (c *Client) doRequest(method, path string, body any, expectedStatus int, ou
 	defer func(Body io.ReadCloser) {
 		err := Body.Close()
 		if err != nil {
-			slog.Error("failed to close response body", "error", err)
+			slog.ErrorContext(ctx, "failed to close response body", "error", err)
 		}
 	}(resp.Body)
 
@@ -257,7 +258,7 @@ func (c *Client) doRequest(method, path string, body any, expectedStatus int, ou
 	}
 
 	if resp.StatusCode != expectedStatus {
-		slog.Error("PDP returned error", "method", method, "path", path, "status", resp.StatusCode, "body", string(respBody))
+		slog.ErrorContext(ctx, "PDP returned error", "method", method, "path", path, "status", resp.StatusCode, "body", string(respBody))
 
 		message := strings.TrimSpace(string(respBody))
 		var errorResponse struct {

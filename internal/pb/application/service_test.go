@@ -1280,3 +1280,58 @@ func TestApplicationService_GetApplicationsByClientID(t *testing.T) {
 		assert.Empty(t, applications)
 	})
 }
+
+func TestApplicationService_CreateApplication_CompensationSurvivesCanceledContext(t *testing.T) {
+	db, mock, cleanup := dbtest.SetupMockDB(t)
+	defer cleanup()
+
+	ctx, cancel := context.WithCancel(context.Background())
+
+	deleteCalls := 0
+	var deleteCtxErr error
+	mockIDP := &idptest.Mock{
+		DeleteApplicationFunc: func(compCtx context.Context, _ string) error {
+			deleteCalls++
+			deleteCtxErr = compCtx.Err()
+			return nil
+		},
+	}
+
+	mockTransport := &MockRoundTripper{
+		RoundTripFunc: func(req *http.Request) (*http.Response, error) {
+			cancel()
+			return nil, req.Context().Err()
+		},
+	}
+	pdpService := policy.NewClient("http://mock-pdp")
+	pdpService.HTTPClient = &http.Client{Transport: mockTransport}
+
+	service := NewService(db, pdpService, mockIDP)
+
+	// 1. Member OU lookup
+	mock.ExpectQuery(`SELECT "ou_id" FROM "members"`).
+		WithArgs("member-123", 1).
+		WillReturnRows(sqlmock.NewRows([]string{"ou_id"}).AddRow("ou-123"))
+	// 2. Insert application
+	mock.ExpectQuery(`INSERT INTO "applications"`).
+		WillReturnRows(sqlmock.NewRows([]string{"application_id"}).AddRow("app_123"))
+	// 3. Compensation DELETE must run with a non-canceled context
+	mock.ExpectExec(`DELETE FROM "applications"`).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	req := &CreateApplicationRequest{
+		ApplicationName: "Test App",
+		SelectedFields:  []policy.SelectedFieldRecord{{FieldName: "person.name", SchemaID: "sch_1"}},
+		MemberID:        "member-123",
+	}
+
+	resp, err := service.CreateApplication(ctx, req)
+
+	assert.Error(t, err)
+	assert.ErrorIs(t, err, context.Canceled)
+	assert.NotContains(t, err.Error(), "failed to compensate")
+	assert.Nil(t, resp)
+	assert.Equal(t, 1, deleteCalls, "IdP compensation must be invoked once")
+	assert.NoError(t, deleteCtxErr, "IdP compensation must receive a non-canceled context")
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
