@@ -1287,9 +1287,11 @@ func TestApplicationService_CreateApplication_CompensationSurvivesCanceledContex
 
 	ctx, cancel := context.WithCancel(context.Background())
 
+	deleteCalls := 0
 	var deleteCtxErr error
 	mockIDP := &idptest.Mock{
 		DeleteApplicationFunc: func(compCtx context.Context, _ string) error {
+			deleteCalls++
 			deleteCtxErr = compCtx.Err()
 			return nil
 		},
@@ -1329,6 +1331,7 @@ func TestApplicationService_CreateApplication_CompensationSurvivesCanceledContex
 	assert.ErrorIs(t, err, context.Canceled)
 	assert.NotContains(t, err.Error(), "failed to compensate")
 	assert.Nil(t, resp)
+	assert.Equal(t, 1, deleteCalls, "IdP compensation must be invoked once")
 	assert.NoError(t, deleteCtxErr, "IdP compensation must receive a non-canceled context")
 	assert.NoError(t, mock.ExpectationsWereMet())
 }

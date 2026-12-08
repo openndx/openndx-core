@@ -139,16 +139,18 @@ func (s *Service) CreateApplication(ctx context.Context, req *CreateApplicationR
 
 	_, err := s.policyService.CreateAccessGrants(ctx, policyReq)
 	if err != nil {
-		// Compensation: Attempt both cleanup operations regardless of individual failures
-		// using a non-canceled context so rollback still runs if the request was canceled.
-		compCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), compensationTimeout)
-		defer cancel()
+		// Compensation: Attempt both cleanup operations regardless of individual failures,
+		// giving each its own bounded detached context so a slow DB delete cannot exhaust
+		// the timeout before IdP cleanup runs.
+		baseCompCtx := context.WithoutCancel(ctx)
 		var dbDeleteErr, idpDeleteErr error
 
 		// Attempt to delete from database
-		dbDeleteErr = s.db.WithContext(compCtx).Delete(&application).Error
+		dbCtx, dbCancel := context.WithTimeout(baseCompCtx, compensationTimeout)
+		dbDeleteErr = s.db.WithContext(dbCtx).Delete(&application).Error
+		dbCancel()
 		if dbDeleteErr != nil {
-			slog.ErrorContext(compCtx, "Failed to delete application from database during compensation",
+			slog.ErrorContext(baseCompCtx, "Failed to delete application from database during compensation",
 				"applicationID", application.ApplicationID,
 				"originalError", err,
 				"compensationError", dbDeleteErr)
@@ -158,9 +160,11 @@ func (s *Service) CreateApplication(ctx context.Context, req *CreateApplicationR
 		// but only if we created it there; an externally provisioned client
 		// isn't ours to delete.
 		if !externallyProvisioned {
-			idpDeleteErr = s.idp.DeleteApplication(compCtx, *application.IdpApplicationID)
+			idpCtx, idpCancel := context.WithTimeout(baseCompCtx, compensationTimeout)
+			idpDeleteErr = s.idp.DeleteApplication(idpCtx, *application.IdpApplicationID)
+			idpCancel()
 			if idpDeleteErr != nil {
-				slog.ErrorContext(compCtx, "Failed to delete application from IDP during compensation",
+				slog.ErrorContext(baseCompCtx, "Failed to delete application from IDP during compensation",
 					"applicationID", application.ApplicationID,
 					"idpApplicationID", *application.IdpApplicationID,
 					"originalError", err,
@@ -177,7 +181,7 @@ func (s *Service) CreateApplication(ctx context.Context, req *CreateApplicationR
 			return nil, fmt.Errorf("failed to update allow list: %w, and failed to compensate IDP deletion: %w", err, idpDeleteErr)
 		}
 
-		slog.InfoContext(compCtx, "Successfully compensated application creation", "applicationID", application.ApplicationID)
+		slog.InfoContext(baseCompCtx, "Successfully compensated application creation", "applicationID", application.ApplicationID)
 		return nil, fmt.Errorf("failed to update allow list: %w", err)
 	}
 
