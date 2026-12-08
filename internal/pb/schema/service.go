@@ -4,6 +4,7 @@
 package schema
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,6 +17,10 @@ import (
 	"github.com/openndx/openndx-core/internal/pb/policy"
 	"gorm.io/gorm"
 )
+
+// compensationTimeout bounds saga rollback writes so they complete even when
+// the triggering request context has been canceled.
+const compensationTimeout = 10 * time.Second
 
 // ErrFieldPolicyNotFound is returned when a field policy does not exist in
 // the requested schema.
@@ -56,7 +61,7 @@ func NewService(db *gorm.DB, policyService *policy.Client) *Service {
 // req.SchemaID, if set, becomes the schema's ID; otherwise a UUID is
 // generated. A fixed ID lets the Orchestration Engine's SDL and config name the
 // schema (`@sourceInfo(schemaId: ...)`) the same way in every environment.
-func (s *Service) CreateSchema(req *CreateSchemaRequest) (*SchemaResponse, error) {
+func (s *Service) CreateSchema(ctx context.Context, req *CreateSchemaRequest) (*SchemaResponse, error) {
 	hasSDL := req.SDL != ""
 	hasFields := len(req.Fields) > 0
 	if hasSDL == hasFields {
@@ -84,7 +89,7 @@ func (s *Service) CreateSchema(req *CreateSchemaRequest) (*SchemaResponse, error
 	}
 
 	// Step 1: Create schema in database first
-	if err := s.db.Create(&schema).Error; err != nil {
+	if err := s.db.WithContext(ctx).Create(&schema).Error; err != nil {
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
 			return nil, ErrSchemaAlreadyExists
 		}
@@ -94,22 +99,25 @@ func (s *Service) CreateSchema(req *CreateSchemaRequest) (*SchemaResponse, error
 	// Step 2: Create field policies in PDP (Saga Pattern)
 	var err error
 	if hasFields {
-		_, err = s.policyService.CreateFieldPoliciesFromRecords(schema.SchemaID, req.Fields)
+		_, err = s.policyService.CreateFieldPoliciesFromRecords(ctx, schema.SchemaID, req.Fields)
 	} else {
-		_, err = s.policyService.CreateFieldPolicies(schema.SchemaID, schema.SDL)
+		_, err = s.policyService.CreateFieldPolicies(ctx, schema.SchemaID, schema.SDL)
 	}
 	if err != nil {
-		// Compensation: Delete the schema we just created
-		if deleteErr := s.db.Delete(&schema).Error; deleteErr != nil {
+		// Compensation: Delete the schema we just created using a non-canceled
+		// context so rollback still runs if the request context was canceled.
+		compCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), compensationTimeout)
+		defer cancel()
+		if deleteErr := s.db.WithContext(compCtx).Delete(&schema).Error; deleteErr != nil {
 			// Log the compensation failure - this needs monitoring
-			slog.Error("Failed to compensate schema creation",
+			slog.ErrorContext(compCtx, "Failed to compensate schema creation",
 				"schemaID", schema.SchemaID,
 				"originalError", err,
 				"compensationError", deleteErr)
 			// Return both errors for visibility
 			return nil, fmt.Errorf("failed to create field policies in PDP: %w, and failed to compensate: %w", err, deleteErr)
 		}
-		slog.Info("Successfully compensated schema creation", "schemaID", schema.SchemaID)
+		slog.InfoContext(compCtx, "Successfully compensated schema creation", "schemaID", schema.SchemaID)
 		return nil, fmt.Errorf("failed to create field policies in PDP: %w", err)
 	}
 
@@ -131,9 +139,9 @@ func (s *Service) CreateSchema(req *CreateSchemaRequest) (*SchemaResponse, error
 }
 
 // UpdateSchema updates an existing schema
-func (s *Service) UpdateSchema(schemaID string, req *UpdateSchemaRequest) (*SchemaResponse, error) {
+func (s *Service) UpdateSchema(ctx context.Context, schemaID string, req *UpdateSchemaRequest) (*SchemaResponse, error) {
 	var schema Schema
-	err := s.db.First(&schema, "schema_id = ?", schemaID).Error
+	err := s.db.WithContext(ctx).First(&schema, "schema_id = ?", schemaID).Error
 	if err != nil {
 		return nil, fmt.Errorf("schema not found: %w", err)
 	}
@@ -155,7 +163,7 @@ func (s *Service) UpdateSchema(schemaID string, req *UpdateSchemaRequest) (*Sche
 		schema.Version = *req.Version
 	}
 
-	if err := s.db.Save(&schema).Error; err != nil {
+	if err := s.db.WithContext(ctx).Save(&schema).Error; err != nil {
 		return nil, fmt.Errorf("failed to update schema: %w", err)
 	}
 
@@ -177,9 +185,9 @@ func (s *Service) UpdateSchema(schemaID string, req *UpdateSchemaRequest) (*Sche
 }
 
 // GetSchema retrieves a schema by ID
-func (s *Service) GetSchema(schemaID string) (*SchemaResponse, error) {
+func (s *Service) GetSchema(ctx context.Context, schemaID string) (*SchemaResponse, error) {
 	var schema Schema
-	err := s.db.First(&schema, "schema_id = ?", schemaID).Error
+	err := s.db.WithContext(ctx).First(&schema, "schema_id = ?", schemaID).Error
 	if err != nil {
 		return nil, fmt.Errorf("schema not found: %w", err)
 	}
@@ -202,9 +210,9 @@ func (s *Service) GetSchema(schemaID string) (*SchemaResponse, error) {
 }
 
 // GetSchemas Get all schemas and filter by member ID if given
-func (s *Service) GetSchemas(memberID *string) ([]*SchemaResponse, error) {
+func (s *Service) GetSchemas(ctx context.Context, memberID *string) ([]*SchemaResponse, error) {
 	var schemas []Schema
-	query := s.db
+	query := s.db.WithContext(ctx)
 	if memberID != nil && *memberID != "" {
 		query = query.Where("member_id = ?", *memberID)
 	}
@@ -241,51 +249,51 @@ func (s *Service) GetSchemas(memberID *string) ([]*SchemaResponse, error) {
 
 // ListFieldPolicies lists the PDP field policies of a schema, each
 // with its allow-list: the applications holding an active grant for the field.
-func (s *Service) ListFieldPolicies(schemaID string) (*policy.FieldPolicyListResponse, error) {
-	list, err := s.policyService.ListFieldPolicies(schemaID)
+func (s *Service) ListFieldPolicies(ctx context.Context, schemaID string) (*policy.FieldPolicyListResponse, error) {
+	list, err := s.policyService.ListFieldPolicies(ctx, schemaID)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.attachAllowLists(schemaID, list.Records); err != nil {
+	if err := s.attachAllowLists(ctx, schemaID, list.Records); err != nil {
 		return nil, err
 	}
 	return list, nil
 }
 
 // PatchFieldPolicy updates selected properties of one of a schema's field policies
-func (s *Service) PatchFieldPolicy(schemaID, id string, req *policy.FieldPolicyPatchRequest) (*policy.FieldPolicyResponse, error) {
-	if _, err := s.findFieldPolicyInSchema(schemaID, id); err != nil {
+func (s *Service) PatchFieldPolicy(ctx context.Context, schemaID, id string, req *policy.FieldPolicyPatchRequest) (*policy.FieldPolicyResponse, error) {
+	if _, err := s.findFieldPolicyInSchema(ctx, schemaID, id); err != nil {
 		return nil, err
 	}
-	record, err := s.policyService.PatchFieldPolicy(id, req)
+	record, err := s.policyService.PatchFieldPolicy(ctx, id, req)
 	if err != nil {
 		return nil, err
 	}
 	records := []policy.FieldPolicyResponse{*record}
-	if err := s.attachAllowLists(schemaID, records); err != nil {
+	if err := s.attachAllowLists(ctx, schemaID, records); err != nil {
 		return nil, err
 	}
 	return &records[0], nil
 }
 
 // DeleteFieldPolicy deletes one of a schema's field policies
-func (s *Service) DeleteFieldPolicy(schemaID, id string) error {
-	if _, err := s.findFieldPolicyInSchema(schemaID, id); err != nil {
+func (s *Service) DeleteFieldPolicy(ctx context.Context, schemaID, id string) error {
+	if _, err := s.findFieldPolicyInSchema(ctx, schemaID, id); err != nil {
 		return err
 	}
-	return s.policyService.DeleteFieldPolicy(id)
+	return s.policyService.DeleteFieldPolicy(ctx, id)
 }
 
 // RevokeAllowListEntry removes one application from the allow-list of one of a
 // schema's fields by revoking the application's active grant for the field.
-func (s *Service) RevokeAllowListEntry(schemaID, id, applicationID string) error {
-	record, err := s.findFieldPolicyInSchema(schemaID, id)
+func (s *Service) RevokeAllowListEntry(ctx context.Context, schemaID, id, applicationID string) error {
+	record, err := s.findFieldPolicyInSchema(ctx, schemaID, id)
 	if err != nil {
 		return err
 	}
 
 	plain := false
-	grants, err := s.policyService.ListAccessGrants(policy.AccessGrantFilter{
+	grants, err := s.policyService.ListAccessGrants(ctx, policy.AccessGrantFilter{
 		ApplicationID: applicationID,
 		SchemaID:      schemaID,
 		Status:        policy.GrantStatusActive,
@@ -296,7 +304,7 @@ func (s *Service) RevokeAllowListEntry(schemaID, id, applicationID string) error
 	}
 	for _, grant := range grants.Records {
 		if grant.FieldName == record.FieldName {
-			_, err := s.policyService.RevokeAccessGrant(grant.ID)
+			_, err := s.policyService.RevokeAccessGrant(ctx, grant.ID)
 			return err
 		}
 	}
@@ -307,9 +315,9 @@ func (s *Service) RevokeAllowListEntry(schemaID, id, applicationID string) error
 // attachAllowLists sets each record's allow-list from the schema's active
 // plain access grants in the PDP. Consent bypass grants are managed through
 // the consent bypass API and are not part of the allow-list.
-func (s *Service) attachAllowLists(schemaID string, records []policy.FieldPolicyResponse) error {
+func (s *Service) attachAllowLists(ctx context.Context, schemaID string, records []policy.FieldPolicyResponse) error {
 	plain := false
-	grants, err := s.policyService.ListAccessGrants(policy.AccessGrantFilter{
+	grants, err := s.policyService.ListAccessGrants(ctx, policy.AccessGrantFilter{
 		SchemaID:      schemaID,
 		Status:        policy.GrantStatusActive,
 		ConsentBypass: &plain,
@@ -343,8 +351,8 @@ func (s *Service) attachAllowLists(schemaID string, records []policy.FieldPolicy
 // findFieldPolicyInSchema returns the field policy if it belongs to the
 // schema, so that ownership of one schema cannot be used to change the field
 // policies of another.
-func (s *Service) findFieldPolicyInSchema(schemaID, id string) (*policy.FieldPolicyResponse, error) {
-	list, err := s.policyService.ListFieldPolicies(schemaID)
+func (s *Service) findFieldPolicyInSchema(ctx context.Context, schemaID, id string) (*policy.FieldPolicyResponse, error) {
+	list, err := s.policyService.ListFieldPolicies(ctx, schemaID)
 	if err != nil {
 		return nil, err
 	}
@@ -359,17 +367,17 @@ func (s *Service) findFieldPolicyInSchema(schemaID, id string) (*policy.FieldPol
 }
 
 // CreateSchemaSubmission creates a new schema
-func (s *Service) CreateSchemaSubmission(req *CreateSchemaSubmissionRequest) (*SchemaSubmissionResponse, error) {
+func (s *Service) CreateSchemaSubmission(ctx context.Context, req *CreateSchemaSubmissionRequest) (*SchemaSubmissionResponse, error) {
 	// Check if member exists
 	var owner member.Member
-	if err := s.db.First(&owner, "member_id = ?", req.MemberID).Error; err != nil {
+	if err := s.db.WithContext(ctx).First(&owner, "member_id = ?", req.MemberID).Error; err != nil {
 		return nil, fmt.Errorf("member not found: %w", err)
 	}
 
 	// If PreviousSchemaID is provided, check if it exists
 	if req.PreviousSchemaID != nil {
 		var previousSchema Schema
-		if err := s.db.First(&previousSchema, "schema_id = ?", *req.PreviousSchemaID).Error; err != nil {
+		if err := s.db.WithContext(ctx).First(&previousSchema, "schema_id = ?", *req.PreviousSchemaID).Error; err != nil {
 			return nil, fmt.Errorf("previous schema not found: %w", err)
 		}
 	}
@@ -385,7 +393,7 @@ func (s *Service) CreateSchemaSubmission(req *CreateSchemaSubmissionRequest) (*S
 		Status:            string(kernel.StatusPending),
 		MemberID:          req.MemberID,
 	}
-	if err := s.db.Create(&submission).Error; err != nil {
+	if err := s.db.WithContext(ctx).Create(&submission).Error; err != nil {
 		return nil, fmt.Errorf("failed to create schema submission: %w", err)
 	}
 
@@ -406,11 +414,11 @@ func (s *Service) CreateSchemaSubmission(req *CreateSchemaSubmissionRequest) (*S
 }
 
 // UpdateSchemaSubmission updates an existing schema submission
-func (s *Service) UpdateSchemaSubmission(submissionID string, req *UpdateSchemaSubmissionRequest) (*SchemaSubmissionResponse, error) {
+func (s *Service) UpdateSchemaSubmission(ctx context.Context, submissionID string, req *UpdateSchemaSubmissionRequest) (*SchemaSubmissionResponse, error) {
 	var submission SchemaSubmission
 
 	// Find the submission
-	if err := s.db.First(&submission, "submission_id = ?", submissionID).Error; err != nil {
+	if err := s.db.WithContext(ctx).First(&submission, "submission_id = ?", submissionID).Error; err != nil {
 		return nil, fmt.Errorf("schema submission not found: %w", err)
 	}
 
@@ -418,7 +426,7 @@ func (s *Service) UpdateSchemaSubmission(submissionID string, req *UpdateSchemaS
 	if req.PreviousSchemaID != nil {
 		// Check if the new PreviousSchemaID exists
 		var previousSchema Schema
-		if err := s.db.First(&previousSchema, "schema_id = ?", *req.PreviousSchemaID).Error; err != nil {
+		if err := s.db.WithContext(ctx).First(&previousSchema, "schema_id = ?", *req.PreviousSchemaID).Error; err != nil {
 			return nil, fmt.Errorf("previous schema not found: %w", err)
 		}
 	}
@@ -458,7 +466,7 @@ func (s *Service) UpdateSchemaSubmission(submissionID string, req *UpdateSchemaS
 	}
 
 	// Save the updated submission
-	if err := s.db.Save(&submission).Error; err != nil {
+	if err := s.db.WithContext(ctx).Save(&submission).Error; err != nil {
 		return nil, fmt.Errorf("failed to update schema submission: %w", err)
 	}
 
@@ -471,18 +479,22 @@ func (s *Service) UpdateSchemaSubmission(submissionID string, req *UpdateSchemaS
 		createSchemaRequest.Endpoint = submission.SchemaEndpoint
 		createSchemaRequest.MemberID = submission.MemberID
 
-		_, err := s.CreateSchema(&createSchemaRequest)
+		_, err := s.CreateSchema(ctx, &createSchemaRequest)
 		if err != nil {
-			// Compensation: Update submission status back to pending
+			// Compensation: Update submission status back to pending using a
+			// non-canceled context so rollback still runs if the request
+			// context was canceled.
+			compCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), compensationTimeout)
+			defer cancel()
 			submission.Status = string(kernel.StatusPending)
-			if updateErr := s.db.Save(&submission).Error; updateErr != nil {
-				slog.Error("Failed to compensate submission status after schema creation failure",
+			if updateErr := s.db.WithContext(compCtx).Save(&submission).Error; updateErr != nil {
+				slog.ErrorContext(compCtx, "Failed to compensate submission status after schema creation failure",
 					"submissionID", submission.SubmissionID,
 					"originalError", err,
 					"compensationError", updateErr)
 				return nil, fmt.Errorf("failed to create schema from approved submission: %w, and failed to compensate submission status: %w", err, updateErr)
 			}
-			slog.Info("Successfully compensated submission status after schema creation failure", "submissionID", submission.SubmissionID)
+			slog.InfoContext(compCtx, "Successfully compensated submission status after schema creation failure", "submissionID", submission.SubmissionID)
 			return nil, fmt.Errorf("failed to create schema from approved submission: %w", err)
 		}
 	}
@@ -505,9 +517,9 @@ func (s *Service) UpdateSchemaSubmission(submissionID string, req *UpdateSchemaS
 }
 
 // GetSchemaSubmission retrieves a schema submission by ID
-func (s *Service) GetSchemaSubmission(submissionID string) (*SchemaSubmissionResponse, error) {
+func (s *Service) GetSchemaSubmission(ctx context.Context, submissionID string) (*SchemaSubmissionResponse, error) {
 	var submission SchemaSubmission
-	err := s.db.First(&submission, "submission_id = ?", submissionID).Error
+	err := s.db.WithContext(ctx).First(&submission, "submission_id = ?", submissionID).Error
 	if err != nil {
 		return nil, fmt.Errorf("schema submission not found: %w", err)
 	}
@@ -530,9 +542,9 @@ func (s *Service) GetSchemaSubmission(submissionID string) (*SchemaSubmissionRes
 }
 
 // GetSchemaSubmissions Get all schema submissions and filter by member ID OR Status Array if given
-func (s *Service) GetSchemaSubmissions(memberID *string, statusFilter *[]string) ([]*SchemaSubmissionResponse, error) {
+func (s *Service) GetSchemaSubmissions(ctx context.Context, memberID *string, statusFilter *[]string) ([]*SchemaSubmissionResponse, error) {
 	var submissions []SchemaSubmission
-	query := s.db.Preload("PreviousSchema").Preload("Member")
+	query := s.db.WithContext(ctx).Preload("PreviousSchema").Preload("Member")
 	if memberID != nil && *memberID != "" {
 		query = query.Where("member_id = ?", *memberID)
 	}

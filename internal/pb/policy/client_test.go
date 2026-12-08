@@ -4,6 +4,7 @@
 package policy
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -77,7 +78,7 @@ func TestClient_CreateFieldPolicies_Success(t *testing.T) {
 		}
 	`
 
-	response, err := service.CreateFieldPolicies(schemaID, sdl)
+	response, err := service.CreateFieldPolicies(context.Background(), schemaID, sdl)
 	require.NoError(t, err)
 	assert.NotNil(t, response)
 	// The response will have records from the mock server regardless of SDL parsing
@@ -116,7 +117,7 @@ func TestClient_CreateFieldPoliciesFromRecords_Success(t *testing.T) {
 
 	service := NewClient(server.URL)
 
-	response, err := service.CreateFieldPoliciesFromRecords(schemaID, records)
+	response, err := service.CreateFieldPoliciesFromRecords(context.Background(), schemaID, records)
 
 	require.NoError(t, err)
 	assert.NotNil(t, response)
@@ -143,7 +144,7 @@ func TestClient_CreateFieldPoliciesFromRecords_Non200Status(t *testing.T) {
 	defer server.Close()
 
 	service := NewClient(server.URL)
-	response, err := service.CreateFieldPoliciesFromRecords("schema-1", []FieldPolicyCreateRequestRecord{
+	response, err := service.CreateFieldPoliciesFromRecords(context.Background(), "schema-1", []FieldPolicyCreateRequestRecord{
 		{FieldName: "email", Source: SourcePrimary, RequiresAllowlist: new(true), RequiresConsent: new(false)},
 	})
 
@@ -158,7 +159,7 @@ func TestClient_CreateFieldPolicies_InvalidSDL(t *testing.T) {
 	// Use invalid SDL
 	invalidSDL := "invalid graphql syntax {"
 
-	response, err := service.CreateFieldPolicies("test-schema", invalidSDL)
+	response, err := service.CreateFieldPolicies(context.Background(), "test-schema", invalidSDL)
 	assert.Error(t, err)
 	assert.Nil(t, response)
 	assert.Contains(t, err.Error(), "failed to parse SDL")
@@ -180,7 +181,7 @@ func TestClient_CreateFieldPolicies_Non200Status(t *testing.T) {
 		}
 	`
 
-	response, err := service.CreateFieldPolicies("test-schema", sdl)
+	response, err := service.CreateFieldPolicies(context.Background(), "test-schema", sdl)
 	assert.Error(t, err)
 	assert.Nil(t, response)
 	assert.Contains(t, err.Error(), "PDP returned status 400")
@@ -203,7 +204,7 @@ func TestClient_CreateFieldPolicies_InvalidJSONResponse(t *testing.T) {
 		}
 	`
 
-	response, err := service.CreateFieldPolicies("test-schema", sdl)
+	response, err := service.CreateFieldPolicies(context.Background(), "test-schema", sdl)
 	assert.Error(t, err)
 	assert.Nil(t, response)
 	assert.Contains(t, err.Error(), "failed to parse response")
@@ -219,7 +220,7 @@ func TestClient_CreateFieldPolicies_NetworkError(t *testing.T) {
 		}
 	`
 
-	response, err := service.CreateFieldPolicies("test-schema", sdl)
+	response, err := service.CreateFieldPolicies(context.Background(), "test-schema", sdl)
 	assert.Error(t, err)
 	assert.Nil(t, response)
 	assert.Contains(t, err.Error(), "failed to send request to PDP")
@@ -278,7 +279,7 @@ func TestClient_CreateAccessGrants_Success(t *testing.T) {
 		GrantDuration: GrantDurationTypeOneMonth,
 	}
 
-	response, err := service.CreateAccessGrants(request)
+	response, err := service.CreateAccessGrants(context.Background(), request)
 	require.NoError(t, err)
 	assert.NotNil(t, response)
 	assert.Len(t, response.Records, 1)
@@ -308,7 +309,7 @@ func TestClient_CreateAccessGrants_Non200Status(t *testing.T) {
 		GrantDuration: GrantDurationTypeOneMonth,
 	}
 
-	response, err := service.CreateAccessGrants(request)
+	response, err := service.CreateAccessGrants(context.Background(), request)
 	assert.Error(t, err)
 	assert.Nil(t, response)
 	assert.Contains(t, err.Error(), "PDP returned status 400")
@@ -336,7 +337,7 @@ func TestClient_CreateAccessGrants_InvalidJSONResponse(t *testing.T) {
 		GrantDuration: GrantDurationTypeOneMonth,
 	}
 
-	response, err := service.CreateAccessGrants(request)
+	response, err := service.CreateAccessGrants(context.Background(), request)
 	assert.Error(t, err)
 	assert.Nil(t, response)
 	assert.Contains(t, err.Error(), "failed to parse response")
@@ -357,7 +358,7 @@ func TestClient_CreateAccessGrants_NetworkError(t *testing.T) {
 		GrantDuration: GrantDurationTypeOneMonth,
 	}
 
-	response, err := service.CreateAccessGrants(request)
+	response, err := service.CreateAccessGrants(context.Background(), request)
 	assert.Error(t, err)
 	assert.Nil(t, response)
 	assert.Contains(t, err.Error(), "failed to send request to PDP")
@@ -401,7 +402,7 @@ func TestClient_ListFieldPolicies_Success(t *testing.T) {
 
 	service := NewClient(server.URL)
 
-	response, err := service.ListFieldPolicies("sch_1&x")
+	response, err := service.ListFieldPolicies(context.Background(), "sch_1&x")
 	require.NoError(t, err)
 	require.Len(t, response.Records, 1)
 	assert.Equal(t, "pm-1", response.Records[0].ID)
@@ -430,7 +431,7 @@ func TestClient_PatchFieldPolicy_ForwardsOnlySetFields(t *testing.T) {
 	var req FieldPolicyPatchRequest
 	require.NoError(t, json.Unmarshal([]byte(`{"displayName":"Name","description":null}`), &req))
 
-	response, err := service.PatchFieldPolicy("pm-1", &req)
+	response, err := service.PatchFieldPolicy(context.Background(), "pm-1", &req)
 	require.NoError(t, err)
 	assert.Equal(t, "pm-1", response.ID)
 	assert.Equal(t, "Name", *response.DisplayName)
@@ -446,7 +447,7 @@ func TestClient_DeleteFieldPolicy_Success(t *testing.T) {
 
 	service := NewClient(server.URL)
 
-	assert.NoError(t, service.DeleteFieldPolicy("pm-1"))
+	assert.NoError(t, service.DeleteFieldPolicy(context.Background(), "pm-1"))
 }
 
 func TestClient_RevokeAccessGrant_Success(t *testing.T) {
@@ -461,7 +462,7 @@ func TestClient_RevokeAccessGrant_Success(t *testing.T) {
 
 	service := NewClient(server.URL)
 
-	grant, err := service.RevokeAccessGrant("grant/1")
+	grant, err := service.RevokeAccessGrant(context.Background(), "grant/1")
 	require.NoError(t, err)
 	assert.Equal(t, GrantStatusRevoked, grant.Status)
 	assert.Equal(t, "client-1", grant.ApplicationID)
@@ -482,7 +483,7 @@ func TestClient_ListAccessGrants_Filters(t *testing.T) {
 
 	service := NewClient(server.URL)
 
-	response, err := service.ListAccessGrants(AccessGrantFilter{ApplicationID: "client&1", SchemaID: "sch_1", Status: GrantStatusActive})
+	response, err := service.ListAccessGrants(context.Background(), AccessGrantFilter{ApplicationID: "client&1", SchemaID: "sch_1", Status: GrantStatusActive})
 	require.NoError(t, err)
 	require.Len(t, response.Records, 1)
 	entry, err := response.Records[0].AllowListEntry()
@@ -500,7 +501,7 @@ func TestClient_ListAccessGrants_NoFilter(t *testing.T) {
 	}))
 	defer server.Close()
 
-	response, err := NewClient(server.URL).ListAccessGrants(AccessGrantFilter{})
+	response, err := NewClient(server.URL).ListAccessGrants(context.Background(), AccessGrantFilter{})
 	require.NoError(t, err)
 	assert.Empty(t, response.Records)
 }
@@ -520,7 +521,7 @@ func TestClient_FieldPolicy_ReturnsError(t *testing.T) {
 
 	service := NewClient(server.URL)
 
-	_, err := service.RevokeAccessGrant("g-1")
+	_, err := service.RevokeAccessGrant(context.Background(), "g-1")
 	var pdpErr *Error
 	require.ErrorAs(t, err, &pdpErr)
 	assert.Equal(t, http.StatusNotFound, pdpErr.StatusCode)
@@ -530,10 +531,37 @@ func TestClient_FieldPolicy_ReturnsError(t *testing.T) {
 func TestClient_FieldPolicy_NetworkError(t *testing.T) {
 	service := NewClient("http://invalid-host:9999")
 
-	_, err := service.ListFieldPolicies("sch_1")
+	_, err := service.ListFieldPolicies(context.Background(), "sch_1")
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "failed to send request to PDP")
 
 	var pdpErr *Error
 	assert.False(t, errors.As(err, &pdpErr))
+}
+
+func TestClient_ContextCanceled(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("request should not reach server when context is already canceled")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	service := NewClient(server.URL)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	t.Run("createFieldPolicies", func(t *testing.T) {
+		_, err := service.CreateFieldPoliciesFromRecords(ctx, "sch_1", []FieldPolicyCreateRequestRecord{
+			{FieldName: "email", Source: SourcePrimary, RequiresAllowlist: new(true), RequiresConsent: new(false)},
+		})
+		require.Error(t, err)
+		assert.ErrorIs(t, err, context.Canceled)
+	})
+
+	t.Run("doRequest", func(t *testing.T) {
+		_, err := service.ListFieldPolicies(ctx, "sch_1")
+		require.Error(t, err)
+		assert.ErrorIs(t, err, context.Canceled)
+	})
 }
