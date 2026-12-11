@@ -65,5 +65,12 @@ A consumer sends one GraphQL query to the **Orchestration Engine**. The OE plans
 - Branches are `<type>/<issue#>-<slug>`, and release branches are `chore/release-vX.Y.Z`. Work happens on forks; PRs target `openndx/openndx-core` `main`.
 - Only a release PR changes `version.txt` and `CHANGELOG.md`, and it changes nothing else: merging it tags and releases that version (`docs/RELEASE.md`). The `draft-changelog` skill drafts the two. In any other PR, put what deployers must do under the PR template's Deployment Notes, which the release's CHANGELOG section is written from.
 - Every source file starts with the SPDX header from `.github/license-header.tmpl`, in the file type's comment syntax (Helm templates use a `{{- /* */ -}}` template comment). `make license` adds it to new files; CI fails on a file without it. `scripts/license-headers.sh` lists the exclusions.
-- Each service has an `openapi.yaml` and README in `cmd/<svc>`. Keep the `openapi.yaml` current: any change to a route, request or response body, query parameter, status code, error code, required scope or validation rule updates the spec in the same PR. The spec describes what the code does; where they disagree and the code is wrong, file an issue rather than documenting the intended behaviour as if it shipped.
-- Comments and docs describe the code as it is now: what it does and why. Leave out its history (what it used to do, what was removed or renamed, which PR changed it); commit messages and release notes keep that.
+- Each service has an `openapi.yaml` and README in `cmd/<svc>`. Keep the `openapi.yaml` current: any change to a route, request or response body, query parameter, status code, error code, required scope or validation rule updates the spec in the same PR.
+- Docs, specs and comments follow these rules, which `CONTRIBUTING.md` also lists under Writing Documentation; change both together:
+  - Describe the code exactly as it is now: what it does and why. Check each statement against the code; where the code is wrong, file an issue rather than documenting the intended behaviour as if it shipped.
+  - Leave out history (what it used to do, what was removed or renamed, which PR changed it) and time words such as "currently", "new" and "no longer". Commit messages, PRs and release notes keep the history.
+  - Cover errors, defaults, limits and empty input, not only the usual case.
+  - State each fact once, where it is defined, and link to it: versions in `go.mod` and `package.json`, routes and error codes in `openapi.yaml`, configuration keys in each service's README or `CONFIGURATION.md`.
+  - Write short sentences in plain words. Keep names, codes and values exact, and use one term per concept.
+  - Mark planned features as planned, copy examples from a real run, and start each section with its point.
+  - In comments, say why, not what; leave out a comment that only repeats the code.
