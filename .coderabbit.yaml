@@ -1,0 +1,108 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
+# CodeRabbit's review settings. Keys left out keep CodeRabbit's defaults,
+# including the "chill" profile: https://docs.coderabbit.ai/reference/configuration
+# The rules come from AGENTS.md and CONTRIBUTING.md, read as code guidelines.
+
+tone_instructions: >-
+  Comment only on what must change. Say what is wrong, show the evidence in the
+  code, and say what to change, in plain words. No praise, and no restating what
+  is fine.
+
+reviews:
+  # The pull request template's Summary already describes the change.
+  high_level_summary: false
+  # The PR Labels workflow sets the labels, and the team is small.
+  suggested_labels: false
+  suggested_reviewers: false
+  auto_review:
+    # The free plan allows a few reviews per developer per hour, and each push
+    # uses one. Review the first two commits; ask for more with
+    # `@coderabbitai review`.
+    auto_pause_after_reviewed_commits: 2
+  path_filters:
+    # Written by `go test ./internal/oe/federator -run TestFederateQueryGolden -update`.
+    - "!internal/oe/federator/testdata/golden/**"
+  path_instructions:
+    - path: "**/*.{go,ts,tsx,sh,sql}"
+      instructions: >-
+        Check CONTRIBUTING.md's Code Rules. Flag above all a fix that hides a
+        symptom instead of its cause, a hack, mixed concerns, a hardcoded value
+        that differs between deployments, and an error path that allows access.
+    - path: "**"
+      instructions: >-
+        Flag any real country's names, ID formats, currencies, laws or other terms
+        (CONTRIBUTING.md, Code Rules). Farajaland, a fictional country, is fine,
+        including its sample data such as its NIC numbers, and so is the copyright
+        holder's name in the license header.
+    - path: "internal/pb/**/*.go"
+      instructions: >-
+        Check AGENTS.md's Portal Backend rules: a write across PB's database, the
+        identity provider and the PDP is a saga with compensation, and routes are
+        registered only in cmd/pb/main.go.
+    - path: "{internal/audit/**,internal/oe/middleware/**,internal/pb/middleware/**}"
+      instructions: >-
+        Check AGENTS.md's audit rules: no query text or provider data in the
+        metadata, and attribute names in step with OpenNSW/core/platform/audit.
+        A change to what a record holds updates internal/audit/README.md.
+    - path: "cmd/*/schema.sql"
+      instructions: >-
+        Check AGENTS.md's database schema rules: the file stays safe to re-run,
+        and there are no migration files.
+    - path: "portals/apps/{admin,member}/**"
+      instructions: >-
+        These portals are paused prototypes (AGENTS.md). Flag any change.
+    - path: "{**/*.md,cmd/*/openapi.yaml}"
+      instructions: >-
+        Check each changed statement against the code, and flag one that the code
+        contradicts (CONTRIBUTING.md, Writing Documentation).
+  pre_merge_checks:
+    title:
+      requirements: >-
+        Conventional Commits, as CONTRIBUTING.md's Branches and Commits section
+        describes: `<type>(<scope>)!: <description>`. A change to one area names it
+        as the scope, a change to the whole repository leaves the scope out, and
+        `!` marks a breaking change.
+    custom_checks:
+      - name: Root-cause fix
+        uses_linked_issues: false
+        instructions: >-
+          Pass unless the pull request fixes a bug without changing its cause, or
+          without a test that fails before the fix (CONTRIBUTING.md, Code Rules).
+          Name the symptom it only hides, or the missing test. A pull request that
+          fixes no bug passes.
+      - name: API spec in step
+        uses_linked_issues: false
+        instructions: >-
+          Pass unless the pull request changes a service's route, request or
+          response body, query parameter, status code, error code, required scope
+          or validation rule without the matching change to cmd/<svc>/openapi.yaml
+          (AGENTS.md). For the OE's /public/graphql, cmd/oe/README.md and
+          cmd/oe/CONFIGURATION.md take that role. Name each missing update.
+      - name: Docs in step
+        uses_linked_issues: false
+        instructions: >-
+          Pass unless the pull request changes behavior that a Markdown doc
+          describes, such as a configuration key or default, a CLI command or flag,
+          or a consent, policy or audit rule, without updating that doc. Name the
+          doc and the statement that is now wrong.
+  tools:
+    # CI runs these checks already.
+    golangci-lint: { enabled: false }   # the services' validate workflows
+    markdownlint: { enabled: false }    # Docs CI
+    vale: { enabled: false }            # Docs CI
+    eslint: { enabled: false }          # the portals' validate workflows
+    biome: { enabled: false }           # ESLint covers the portals' TypeScript
+    oxc: { enabled: false }             # ESLint covers the portals' TypeScript
+    trufflehog: { enabled: false }      # security.yml
+    gitleaks: { enabled: false }        # security.yml (TruffleHog)
+    trivy: { enabled: false }           # the image scans
+    osvScanner: { enabled: false }      # the image scans (Trivy) and Dependabot
+
+knowledge_base:
+  code_guidelines:
+    # AGENTS.md is read by default.
+    filePatterns:
+      - CONTRIBUTING.md
