@@ -5,9 +5,9 @@
 
 // Writes the site's released docs versions, before each build and dev server
 // start. A version is a release line: its docs are the pages of its newest
-// release, taken from that release's tag. A release whose tag has no
-// documentation index (docs/README.md) has no docs version, so v0.7.x and
-// earlier stay on GitHub.
+// release, and the images they show, taken from that release's tag. A release
+// whose tag has no documentation index (docs/README.md) has no docs version,
+// so v0.7.x and earlier stay on GitHub.
 //
 // DOCS_VERSIONS_SOURCE says where the releases come from:
 //   tags      the clone's stable tags (vX.Y.Z). The default.
@@ -20,21 +20,12 @@
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {pagesOf, parseDocsIndex} from '../src/lib/docsIndex.mts';
-import {buildSidebar} from '../src/lib/sidebar.mts';
-import {
-  githubUrl,
-  INDEX_PATH,
-  pagePathOf,
-  REPO_ROOT,
-  REPOSITORY,
-  VERSIONED_DOCS_DIR,
-  VERSIONED_SIDEBARS_DIR,
-  VERSIONS_FILE,
-  VERSIONS_META_DIR,
-} from '../src/lib/site.mts';
-import {treeFileOf} from '../src/lib/versions.mts';
-import type {ReleasedVersion, VersionsMeta} from '../src/lib/versions.mts';
+import {pagesOf, parseDocsIndex} from '../src/lib/docsIndex.ts';
+import {localImagesOf} from '../src/lib/pageImages.ts';
+import {buildSidebar} from '../src/lib/sidebar.ts';
+import {INDEX_PATH, REPO_ROOT, REPOSITORY, VERSIONED_DOCS_DIR, VERSIONED_SIDEBARS_DIR, VERSIONS_FILE, VERSIONS_META_DIR} from '../src/lib/site.ts';
+import {treeFileOf, urlsOf, versionDirOf} from '../src/lib/versions.ts';
+import type {ReleasedVersion, VersionsMeta} from '../src/lib/versions.ts';
 
 interface Release {
   tag: string;
@@ -81,6 +72,16 @@ function releases(source: string): Release[] {
     .sort((a, b) => b.major - a.major || b.minor - a.minor || b.patch - a.patch);
 }
 
+/** Writes a file of a tag into a released version's folder, keeping its repository path. */
+function exportFile(tag: string, name: string, repoPath: string, why: string): void {
+  if (!gitSucceeds('cat-file', '-e', `${tag}:${repoPath}`)) {
+    throw new Error(`${why} at ${tag} is ${repoPath}, which isn't in that tag.`);
+  }
+  const target = path.join(versionDirOf(name), repoPath);
+  fs.mkdirSync(path.dirname(target), {recursive: true});
+  fs.writeFileSync(target, execFileSync('git', ['show', `${tag}:${repoPath}`], {cwd: REPO_ROOT, maxBuffer: 64 << 20}));
+}
+
 function main(): void {
   for (const generated of [VERSIONED_DOCS_DIR, VERSIONED_SIDEBARS_DIR, VERSIONS_META_DIR, VERSIONS_FILE]) {
     fs.rmSync(generated, {recursive: true, force: true});
@@ -105,15 +106,13 @@ function main(): void {
     }
     const pages = [...pagesOf(parseDocsIndex(git('show', `${tag}:${INDEX_PATH}`)))].sort();
     for (const page of pages) {
-      if (!gitSucceeds('cat-file', '-e', `${tag}:${page}`)) {
-        throw new Error(`${INDEX_PATH} at ${tag} links ${page}, which isn't in that tag.`);
+      exportFile(tag, name, page, `A page ${INDEX_PATH} links`);
+      for (const image of localImagesOf(git('show', `${tag}:${page}`), page)) {
+        exportFile(tag, name, image, `An image ${page} shows`);
       }
-      const target = path.join(VERSIONED_DOCS_DIR, `version-${name}`, page);
-      fs.mkdirSync(path.dirname(target), {recursive: true});
-      fs.writeFileSync(target, execFileSync('git', ['show', `${tag}:${page}`], {cwd: REPO_ROOT, maxBuffer: 64 << 20}));
     }
     fs.mkdirSync(VERSIONS_META_DIR, {recursive: true});
-    fs.writeFileSync(treeFileOf(name), git('ls-tree', '-r', '--name-only', tag));
+    fs.writeFileSync(treeFileOf(name), git('ls-tree', '-r', '-z', '--name-only', tag));
     versions.push({name, tag, pages});
   }
 
@@ -121,12 +120,8 @@ function main(): void {
   // on whether the version is the newest, which is served at the root.
   fs.mkdirSync(VERSIONED_SIDEBARS_DIR, {recursive: true});
   for (const [i, version] of versions.entries()) {
-    const base = i === 0 ? '' : `/${version.name}`;
-    const sidebar = buildSidebar(parseDocsIndex(git('show', `${version.tag}:${INDEX_PATH}`)), {
-      pages: new Set(version.pages),
-      pagePath: (repoPath) => pagePathOf(base, repoPath),
-      githubUrl: (repoPath) => githubUrl(version.tag, repoPath),
-    });
+    const urls = urlsOf({pages: new Set(version.pages), base: i === 0 ? '' : `/${version.name}`, ref: version.tag});
+    const sidebar = buildSidebar(parseDocsIndex(git('show', `${version.tag}:${INDEX_PATH}`)).sections, urls);
     fs.writeFileSync(path.join(VERSIONED_SIDEBARS_DIR, `version-${version.name}-sidebars.json`), `${JSON.stringify({docs: sidebar}, null, 2)}\n`);
   }
 

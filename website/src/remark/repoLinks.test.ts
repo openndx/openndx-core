@@ -5,8 +5,12 @@
 
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
-import {treeOf} from '../lib/versions.mts';
-import {rewriteLink} from './repoLinks.mts';
+import type {Definition, Image, Link, Root} from 'mdast';
+import remarkParse from 'remark-parse';
+import {unified} from 'unified';
+import {visit} from 'unist-util-visit';
+import {treeOf} from '../lib/versions.ts';
+import {rewriteLink, rewriteLinks} from './repoLinks.ts';
 
 const BLOB = 'https://github.com/openndx/openndx-core/blob/v0.8.0';
 const TREE = 'https://github.com/openndx/openndx-core/tree/v0.8.0';
@@ -20,6 +24,7 @@ const version = {
       'Makefile',
       'cmd/oe/README.md',
       'cmd/oe/config.example.yaml',
+      'cmd/oe/flow.svg',
       'internal/oe/federator/federator.go',
       'portals/apps/admin/README.md',
     ]),
@@ -59,5 +64,33 @@ describe('rewriteLink', () => {
 
   it('rejects a link from the repository root', () => {
     assert.throws(() => rewriteLink('/cmd/oe/README.md', 'docs/README.md', version), /starts at the repository root/);
+  });
+});
+
+describe('rewriteLinks', () => {
+  it('rewrites links and their definitions, and leaves images, reference-style ones made inline, for Docusaurus to bundle', () => {
+    const tree = unified()
+      .use(remarkParse)
+      .parse(
+        `See [the config](config.example.yaml), ![the flow](flow.svg), ![again][flow] and [the license][license].
+
+[flow]: flow.svg
+[license]: ../../LICENSE
+`,
+      ) as Root;
+    rewriteLinks(tree, 'cmd/oe/README.md', version);
+    const urls: string[] = [];
+    visit(tree, (node) => {
+      if (node.type === 'link' || node.type === 'image' || node.type === 'definition') {
+        urls.push(`${node.type} ${(node as Link | Image | Definition).url}`);
+      }
+    });
+    assert.deepEqual(urls, [
+      `link ${BLOB}/cmd/oe/config.example.yaml`,
+      'image flow.svg',
+      'image flow.svg',
+      `definition ${BLOB}/cmd/oe/flow.svg`,
+      `definition ${BLOB}/LICENSE`,
+    ]);
   });
 });

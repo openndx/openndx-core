@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
-import {githubUrl, pagePathOf, slugOf} from './site.mts';
+import {githubUrl, pagePathOf, slugOf} from './site.ts';
 
 describe('slugOf', () => {
   it('lowercases the path, turns underscores into hyphens and drops the extension', () => {
@@ -13,10 +13,10 @@ describe('slugOf', () => {
     assert.equal(slugOf('docs/ARCHITECTURE.md'), '/docs/architecture');
   });
 
-  it("gives a README its folder's slug", () => {
+  it("gives a README its folder's slug, and the project's README /overview", () => {
     assert.equal(slugOf('cmd/ce/README.md'), '/cmd/ce');
     assert.equal(slugOf('docs/README.md'), '/docs');
-    assert.equal(slugOf('README.md'), '/');
+    assert.equal(slugOf('README.md'), '/overview');
   });
 });
 
@@ -27,9 +27,9 @@ describe('pagePathOf', () => {
     assert.equal(pagePathOf('/0.8', 'PRIVACY.md'), '/0.8/privacy/');
   });
 
-  it("serves the home page at its version's root", () => {
-    assert.equal(pagePathOf('', 'README.md'), '/');
-    assert.equal(pagePathOf('/next', 'README.md'), '/next/');
+  it("serves the overview under its version's base path", () => {
+    assert.equal(pagePathOf('', 'README.md'), '/overview/');
+    assert.equal(pagePathOf('/next', 'README.md'), '/next/overview/');
   });
 });
 

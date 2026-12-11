@@ -5,7 +5,8 @@
 
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
-import {isExternal, pagesOf, parseDocsIndex} from './docsIndex.mts';
+import {isExternal, pagesOf, parseDocsIndex, urlOf} from './docsIndex.ts';
+import type {IndexUrls} from './docsIndex.ts';
 
 // An index in the shape of docs/README.md: a lead paragraph, then sections
 // with lists and a table.
@@ -31,7 +32,7 @@ If you're new, start with the [walkthrough](../dev/WALKTHROUGH.md).
 `;
 
 describe('parseDocsIndex', () => {
-  const sections = parseDocsIndex(INDEX);
+  const {sections} = parseDocsIndex(INDEX);
 
   it('reads the ## sections in order, and skips what comes before the first', () => {
     assert.deepEqual(
@@ -72,7 +73,7 @@ describe('parseDocsIndex', () => {
 
 [walk]: ../dev/WALKTHROUGH.md
 [sample providers]: ../dev/README.md#sample-people
-`);
+`).sections;
     assert.deepEqual(section.entries, [
       {kind: 'link', link: {label: 'Walkthrough', target: 'dev/WALKTHROUGH.md', hash: ''}},
       {kind: 'link', link: {label: 'Sample providers', target: 'dev/README.md', hash: 'sample-people'}},
@@ -86,7 +87,7 @@ describe('parseDocsIndex', () => {
 });
 
 describe('pagesOf', () => {
-  it('is the home page, the index and every Markdown file the index links', () => {
+  it('is the overview, the index and every Markdown file the index links', () => {
     assert.deepEqual([...pagesOf(parseDocsIndex(INDEX))].sort(), [
       'README.md',
       'cmd/oe/CONFIGURATION.md',
@@ -96,6 +97,55 @@ describe('pagesOf', () => {
       'docs/ARCHITECTURE.md',
       'docs/README.md',
     ]);
+  });
+
+  it('takes every link, not only the first of an item, a cell or a section', () => {
+    const index = parseDocsIndex(`## Run OpenNDX
+
+- [Deploy with Helm](../deploy/helm/openndx/README.md) and [the identity provider](../thunderid/README.md)
+- Providers
+  - [Add a data provider](../cmd/oe/PROVIDER_CONFIGURATION.md)
+  - [Sample providers](../dev/README.md)
+
+See also the [policy model](../cmd/pdp/POLICY_MODEL.md).
+
+| Component | Overview |
+| --- | --- |
+| [Consent Engine](../cmd/ce/README.md) | [Lifecycle](../cmd/ce/CONSENT_LIFECYCLE.md) |
+`);
+    assert.deepEqual([...pagesOf(index)].sort(), [
+      'README.md',
+      'cmd/ce/CONSENT_LIFECYCLE.md',
+      'cmd/ce/README.md',
+      'cmd/oe/PROVIDER_CONFIGURATION.md',
+      'cmd/pdp/POLICY_MODEL.md',
+      'deploy/helm/openndx/README.md',
+      'dev/README.md',
+      'docs/README.md',
+      'thunderid/README.md',
+    ]);
+    // The sidebar keeps one link per list item and per table cell.
+    assert.deepEqual(
+      index.sections[0].entries.map((entry) => (entry.kind === 'link' ? entry.link.target : entry.label)),
+      ['deploy/helm/openndx/README.md', 'cmd/oe/PROVIDER_CONFIGURATION.md', 'Consent Engine'],
+    );
+  });
+});
+
+describe('urlOf', () => {
+  const urls: IndexUrls = {
+    pages: new Set(['cmd/oe/README.md']),
+    pagePath: (repoPath) => `/next/${repoPath.replace('/README.md', '')}/`,
+    githubUrl: (repoPath) => `https://github.com/openndx/openndx-core/blob/main/${repoPath}`,
+  };
+
+  it("gives a page its URL in the version, keeping the fragment", () => {
+    assert.equal(urlOf({label: 'OE', target: 'cmd/oe/README.md', hash: 'how-it-works'}, urls), '/next/cmd/oe/#how-it-works');
+  });
+
+  it('sends a file that is not a page to GitHub, and keeps an absolute URL', () => {
+    assert.equal(urlOf({label: 'Spec', target: 'cmd/oe/openapi.yaml', hash: ''}, urls), 'https://github.com/openndx/openndx-core/blob/main/cmd/oe/openapi.yaml');
+    assert.equal(urlOf({label: 'Site', target: 'https://example.com/', hash: ''}, urls), 'https://example.com/');
   });
 });
 

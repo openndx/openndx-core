@@ -3,6 +3,9 @@
  * Copyright (c) 2026 Lanka Software Foundation
  */
 
+/* Inter, served with the site rather than from a font service. */
+@import '@fontsource-variable/inter/index.css';
+
 /* The site's colors: the indigo of the Consent Portal. */
 :root {
   --ifm-color-primary: #4f46e5;
@@ -12,6 +15,8 @@
   --ifm-color-primary-light: #6860e9;
   --ifm-color-primary-lighter: #746deb;
   --ifm-color-primary-lightest: #9a95f0;
+  --ifm-font-family-base: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ifm-heading-font-weight: 700;
   --ifm-code-font-size: 95%;
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
 }
@@ -25,4 +30,10 @@
   --ifm-color-primary-lighter: #b7bdfb;
   --ifm-color-primary-lightest: #eceefe;
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
+}
+
+/* The wordmark. */
+.navbar__title {
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }

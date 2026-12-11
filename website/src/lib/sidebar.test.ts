@@ -5,10 +5,10 @@
 
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
-import type {IndexSection} from './docsIndex.mts';
-import {buildSidebar, docIdOf} from './sidebar.mts';
-import type {SidebarItem} from './sidebar.mts';
-import {githubUrl, pagePathOf} from './site.mts';
+import type {IndexSection} from './docsIndex.ts';
+import {buildSidebar, docIdOf} from './sidebar.ts';
+import type {SidebarItem} from './sidebar.ts';
+import {githubUrl, pagePathOf} from './site.ts';
 
 const SECTIONS: IndexSection[] = [
   {

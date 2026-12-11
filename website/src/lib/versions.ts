@@ -4,17 +4,17 @@
  */
 
 // The docs versions: "current", which is main read from the working tree, and
-// one per release line, which scripts/generate-versions.mts exports from the
+// one per release line, which scripts/generate-versions.ts exports from the
 // line's newest release tag into website/versioned_docs/version-X.Y/.
 
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {pagesOf, parseDocsIndex} from './docsIndex.mts';
-import type {IndexSection} from './docsIndex.mts';
-import {INDEX_PATH, REPO_ROOT, SITE_DIR, VERSIONED_DOCS_DIR, VERSIONS_META_DIR} from './site.mts';
+import {pagesOf, parseDocsIndex} from './docsIndex.ts';
+import type {DocsIndex, IndexUrls} from './docsIndex.ts';
+import {githubUrl, INDEX_PATH, pagePathOf, REPO_ROOT, SITE_DIR, VERSIONED_DOCS_DIR, VERSIONS_META_DIR} from './site.ts';
 
-/** What scripts/generate-versions.mts records about a released version. */
+/** What scripts/generate-versions.ts records about a released version. */
 export interface ReleasedVersion {
   /** The version's name, its minor line: `0.8`. */
   name: string;
@@ -31,7 +31,7 @@ export interface VersionsMeta {
   versions: ReleasedVersion[];
 }
 
-/** A docs version, as the link plugin and the front matter see it. */
+/** A docs version, as the link plugin, the front matter and the home page see it. */
 export interface DocsVersion {
   /** `current`, or a released version's name. */
   name: string;
@@ -39,6 +39,8 @@ export interface DocsVersion {
   ref: string;
   /** The URL path the version is served under: '' for the root, `/next` or `/0.8`. */
   base: string;
+  /** The folder its files are read from: the repository root, or its versioned_docs folder. */
+  dir: string;
   pages: Set<string>;
   /** The files and folders in the repository at the version's ref. */
   tree(): {files: Set<string>; dirs: Set<string>};
@@ -53,17 +55,36 @@ export function readVersionsMeta(): VersionsMeta {
   return meta;
 }
 
-/** The file that lists the repository's files at a released version's tag. */
+/** The file that lists the repository's files at a released version's tag, NUL-separated. */
 export function treeFileOf(name: string): string {
   return path.join(VERSIONS_META_DIR, `${name}.files`);
 }
 
-let currentIndex: IndexSection[] | undefined;
+/** The folder a released version's files are exported to. */
+export function versionDirOf(name: string): string {
+  return path.join(VERSIONED_DOCS_DIR, `version-${name}`);
+}
+
+let currentIndex: DocsIndex | undefined;
 
 /** main's documentation index, read from the working tree. */
-export function readCurrentIndex(): IndexSection[] {
+export function readCurrentIndex(): DocsIndex {
   currentIndex ??= parseDocsIndex(fs.readFileSync(path.join(REPO_ROOT, INDEX_PATH), 'utf8'));
   return currentIndex;
+}
+
+/** A version's documentation index. */
+export function readIndex(version: DocsVersion): DocsIndex {
+  return version.name === 'current' ? readCurrentIndex() : parseDocsIndex(fs.readFileSync(path.join(version.dir, INDEX_PATH), 'utf8'));
+}
+
+/** How a version turns links into URLs: its pages under its base path, other files on GitHub at its ref. */
+export function urlsOf(version: Pick<DocsVersion, 'pages' | 'base' | 'ref'>): IndexUrls {
+  return {
+    pages: version.pages,
+    pagePath: (repoPath) => pagePathOf(version.base, repoPath),
+    githubUrl: (repoPath) => githubUrl(version.ref, repoPath),
+  };
 }
 
 let versions: Map<string, DocsVersion> | undefined;
@@ -80,6 +101,7 @@ export function docsVersions(): Map<string, DocsVersion> {
     name: 'current',
     ref: 'main',
     base: latest ? '/next' : '',
+    dir: REPO_ROOT,
     pages: pagesOf(readCurrentIndex()),
     tree: once(() => treeOf(execFileSync('git', ['ls-files', '-z'], {cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 << 20}).split('\0'))),
   });
@@ -88,11 +110,17 @@ export function docsVersions(): Map<string, DocsVersion> {
       name: version.name,
       ref: version.tag,
       base: version.name === latest ? '' : `/${version.name}`,
+      dir: versionDirOf(version.name),
       pages: new Set(version.pages),
-      tree: once(() => treeOf(fs.readFileSync(treeFileOf(version.name), 'utf8').split('\n'))),
+      tree: once(() => treeOf(fs.readFileSync(treeFileOf(version.name), 'utf8').split('\0'))),
     });
   }
   return versions;
+}
+
+/** The version served at the site's root: the newest release, or main before the first. */
+export function rootVersion(): DocsVersion {
+  return [...docsVersions().values()].find((version) => version.base === '')!;
 }
 
 /** The Markdown files the docs plugin reads: every version's pages. */

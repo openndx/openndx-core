@@ -3,9 +3,10 @@
  * Copyright (c) 2026 Lanka Software Foundation
  */
 
-// Reads the documentation index, docs/README.md. The Markdown files it links
-// are the site's pages, and its sections are the sidebar (sidebar.mts):
-// listing a doc in the index is what puts it on the site.
+// Reads the documentation index, docs/README.md. Every Markdown file it links
+// is a page of the site, and its sections are the sidebar (sidebar.ts) and the
+// home page's cards (home.ts): listing a doc in the index is what puts it on
+// the site.
 
 import path from 'node:path';
 import type {Nodes} from 'mdast';
@@ -14,7 +15,7 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import {unified} from 'unified';
 import {visit} from 'unist-util-visit';
-import {HOME_PATH, INDEX_PATH} from './site.mts';
+import {INDEX_PATH, OVERVIEW_PATH} from './site.ts';
 
 /** A link in the index. */
 export interface IndexLink {
@@ -33,11 +34,27 @@ export interface IndexRow {
 
 export interface IndexSection {
   title: string;
+  /** The first link of each list item, and the rows of each table, in order. */
   entries: ({kind: 'link'; link: IndexLink} | ({kind: 'row'} & IndexRow))[];
 }
 
-/** The index's `##` sections, with the links of their lists and tables, in order. */
-export function parseDocsIndex(markdown: string): IndexSection[] {
+export interface DocsIndex {
+  /** The `##` sections. */
+  sections: IndexSection[];
+  /** Every link in the index, in order, wherever it is. */
+  links: IndexLink[];
+}
+
+/** How a version turns the index's links into URLs. */
+export interface IndexUrls {
+  pages: Set<string>;
+  /** The URL path of a page in the version, such as `/next/cmd/oe/`. */
+  pagePath(repoPath: string): string;
+  /** The GitHub URL of a file at the version's ref. */
+  githubUrl(repoPath: string): string;
+}
+
+export function parseDocsIndex(markdown: string): DocsIndex {
   const tree = unified().use(remarkParse).use(remarkGfm).parse(markdown);
   // A reference-style link, [text][id], takes its URL from the definition
   // [id]: url, wherever that is in the index.
@@ -45,24 +62,37 @@ export function parseDocsIndex(markdown: string): IndexSection[] {
   visit(tree, 'definition', (definition) => {
     definitions.set(definition.identifier, definition.url);
   });
-  const firstLink = (node: Nodes): {url: string; label: string} | undefined => {
+  const linkOf = (node: Nodes): IndexLink | undefined => {
     if (node.type === 'link') {
-      return {url: node.url, label: toString(node)};
+      return indexLink(node.url, toString(node));
     }
     if (node.type === 'linkReference') {
       const url = definitions.get(node.identifier);
-      return url === undefined ? undefined : {url, label: toString(node)};
+      return url === undefined ? undefined : indexLink(url, toString(node));
     }
-    if ('children' in node) {
-      for (const child of node.children) {
-        const link = firstLink(child);
-        if (link) {
-          return link;
-        }
+    return undefined;
+  };
+  const firstLink = (node: Nodes): IndexLink | undefined => {
+    const link = linkOf(node);
+    if (link || !('children' in node)) {
+      return link;
+    }
+    for (const child of node.children) {
+      const found = firstLink(child);
+      if (found) {
+        return found;
       }
     }
     return undefined;
   };
+
+  const links: IndexLink[] = [];
+  visit(tree, (node) => {
+    const link = linkOf(node);
+    if (link) {
+      links.push(link);
+    }
+  });
 
   const sections: IndexSection[] = [];
   let section: IndexSection | undefined;
@@ -74,7 +104,7 @@ export function parseDocsIndex(markdown: string): IndexSection[] {
       for (const item of node.children) {
         const link = firstLink(item);
         if (link) {
-          section.entries.push({kind: 'link', link: indexLink(link)});
+          section.entries.push({kind: 'link', link});
         }
       }
     } else if (section && node.type === 'table') {
@@ -83,19 +113,19 @@ export function parseDocsIndex(markdown: string): IndexSection[] {
       for (const row of rows) {
         const cells = row.children.slice(1).flatMap((cell, i) => {
           const link = firstLink(cell);
-          return link ? [{column: columns[i + 1], link: indexLink(link)}] : [];
+          return link ? [{column: columns[i + 1], link}] : [];
         });
         section.entries.push({kind: 'row', label: toString(row.children[0]), cells});
       }
     }
   }
-  return sections;
+  return {sections, links};
 }
 
-/** The site's pages: the home page, the index, and every Markdown file the index links. */
-export function pagesOf(sections: IndexSection[]): Set<string> {
-  const pages = new Set([HOME_PATH, INDEX_PATH]);
-  for (const link of linksOf(sections)) {
+/** The site's pages: the overview, the index, and every Markdown file the index links. */
+export function pagesOf(index: DocsIndex): Set<string> {
+  const pages = new Set([OVERVIEW_PATH, INDEX_PATH]);
+  for (const link of index.links) {
     if (!isExternal(link.target) && /\.mdx?$/i.test(link.target)) {
       pages.add(link.target);
     }
@@ -103,18 +133,21 @@ export function pagesOf(sections: IndexSection[]): Set<string> {
   return pages;
 }
 
+/** The URL of a link in a version: a page's URL there, an absolute URL, or the file on GitHub. */
+export function urlOf(link: IndexLink, urls: IndexUrls): string {
+  if (isExternal(link.target)) {
+    return link.target;
+  }
+  const url = urls.pages.has(link.target) ? urls.pagePath(link.target) : urls.githubUrl(link.target);
+  return link.hash ? `${url}#${link.hash}` : url;
+}
+
 /** Whether a link target is an absolute URL, such as `https://…` or `mailto:…`. */
 export function isExternal(url: string): boolean {
   return /^[a-z][a-z0-9+.-]*:/i.test(url);
 }
 
-function linksOf(sections: IndexSection[]): IndexLink[] {
-  return sections.flatMap((section) =>
-    section.entries.flatMap((entry) => (entry.kind === 'link' ? [entry.link] : entry.cells.map((cell) => cell.link))),
-  );
-}
-
-function indexLink({url, label}: {url: string; label: string}): IndexLink {
+function indexLink(url: string, label: string): IndexLink {
   const [target, hash = ''] = url.split('#', 2);
   if (isExternal(target)) {
     return {label, target: url, hash: ''};

@@ -3,9 +3,11 @@
 
 # Checks the Markdown files, and builds the documentation site from them, on
 # pull requests to main that change a Markdown file, a docs check setting or
-# the site; otherwise the checks are skipped. A manual run checks everything.
-# Each job runs the make target developers run locally, so the tool versions
-# are pinned once, in the Makefile or, for the site, in website/package.json.
+# the site, or that delete or rename any file, which a doc may link to;
+# otherwise the checks are skipped. A manual run checks everything. Each job
+# runs the make target developers run locally, so the tools' versions are set
+# once: in the Makefile, or for the site in website/'s package manifest and
+# lockfile.
 name: Docs CI
 
 on:
@@ -53,7 +55,10 @@ jobs:
           # --no-renames lists both paths of a rename, so a file moved out of a
           # watched path still counts as a change to it.
           FILES=$(git diff --no-renames --name-only "$BASE...$HEAD")
-          if grep -qE "$PATTERN" <<< "$FILES"; then
+          # A doc can link to any file, so deleting or renaming one, Markdown
+          # or not, can break a link.
+          DELETED=$(git diff --no-renames --diff-filter=D --name-only "$BASE...$HEAD")
+          if grep -qE "$PATTERN" <<< "$FILES" || [ -n "$DELETED" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"

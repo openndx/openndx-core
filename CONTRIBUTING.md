@@ -211,7 +211,7 @@ Many of the tests are skipped, rather than failed, when a database or service th
 
 ### Documentation Site
 
-The Markdown files are also published as a website on GitHub Pages, built with [Docusaurus](https://docusaurus.io/) from [`website/`](website). Its pages are the files the [documentation index](docs/README.md) lists, read where they are, and the index's sections are the site's sidebar. A Markdown file the index doesn't list stays on GitHub only. A link to any other file, such as a Go package or a `config.example.yaml`, opens it on GitHub.
+The Markdown files are also published as a website on GitHub Pages, built with [Docusaurus](https://docusaurus.io/) from [`website/`](website). Its pages are the files the [documentation index](docs/README.md) links, read where they are, and the index's sections are the site's sidebar and its home page's cards. The project's README is the Overview page. A Markdown file the index doesn't link stays on GitHub only. A link to any other file, such as a Go package or a `config.example.yaml`, opens it on GitHub.
 
 The site has a version for each release line from 0.8, built from the line's newest release tag, and serves `main`'s docs beside them. `make docs-site` and `make docs-site-serve` build the versions from the tags in your clone, so run `git fetch --tags` first to see them; CI builds them from the published releases instead (`DOCS_VERSIONS_SOURCE=releases`).
 

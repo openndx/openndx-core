@@ -22,10 +22,10 @@ export const REPO_ROOT = path.dirname(SITE_DIR);
 /** The documentation index. It decides which files are pages, and the sidebar. */
 export const INDEX_PATH = 'docs/README.md';
 
-/** The home page. */
-export const HOME_PATH = 'README.md';
+/** The project's README: each version's overview page, at `/overview/`. */
+export const OVERVIEW_PATH = 'README.md';
 
-// What scripts/generate-versions.mts writes. Docusaurus reads the first three.
+// What scripts/generate-versions.ts writes. Docusaurus reads the first three.
 export const VERSIONED_DOCS_DIR = path.join(SITE_DIR, 'versioned_docs');
 export const VERSIONED_SIDEBARS_DIR = path.join(SITE_DIR, 'versioned_sidebars');
 export const VERSIONS_FILE = path.join(SITE_DIR, 'versions.json');
@@ -35,9 +35,13 @@ export const VERSIONS_META_DIR = path.join(SITE_DIR, '.versions');
  * The slug of the page for a Markdown file: its repository path, lowercased,
  * with `_` as `-` and without the extension. A README is its folder's page.
  * `cmd/ce/CONSENT_LIFECYCLE.md` becomes `/cmd/ce/consent-lifecycle`, and
- * `cmd/ce/README.md` becomes `/cmd/ce`.
+ * `cmd/ce/README.md` becomes `/cmd/ce`. The project's README is `/overview`,
+ * since the site's home page is its own.
  */
 export function slugOf(repoPath: string): string {
+  if (repoPath === OVERVIEW_PATH) {
+    return '/overview';
+  }
   const parts = repoPath.replace(/\.mdx?$/i, '').split('/');
   if (parts.at(-1)?.toLowerCase() === 'readme') {
     parts.pop();
@@ -47,8 +51,7 @@ export function slugOf(repoPath: string): string {
 
 /** The URL path of a page, under its version's base path, with the trailing slash. */
 export function pagePathOf(base: string, repoPath: string): string {
-  const slug = slugOf(repoPath);
-  return `${base}${slug === '/' ? '' : slug}/`;
+  return `${base}${slugOf(repoPath)}/`;
 }
 
 /** The GitHub URL of a file or folder at a ref. */

@@ -5,23 +5,30 @@
 
 // The OpenNDX documentation site. Its pages are the repository's Markdown
 // files, read where they are: the documentation index, docs/README.md, lists
-// them and is the sidebar. Each release line's docs come from its newest
-// release tag (scripts/generate-versions.mts), and main's are served beside
-// them.
+// them, and its sections are the sidebar and the home page's cards. Each
+// release line's docs come from its newest release tag
+// (scripts/generate-versions.ts), and main's are served beside them.
 
 import type * as Preset from '@docusaurus/preset-classic';
 import type {Config} from '@docusaurus/types';
 import {themes as prismThemes} from 'prism-react-renderer';
-import {REPOSITORY_URL, slugOf} from './src/lib/site.mts';
-import {includedFiles, locateDoc, readVersionsMeta} from './src/lib/versions.mts';
-import repoLinks from './src/remark/repoLinks.mts';
+import {homeSections} from './src/lib/home.ts';
+import {OVERVIEW_PATH, pagePathOf, REPOSITORY_URL, slugOf} from './src/lib/site.ts';
+import {includedFiles, locateDoc, readIndex, readVersionsMeta, rootVersion, urlsOf} from './src/lib/versions.ts';
+import repoLinks from './src/remark/repoLinks.ts';
 
 const {latestRelease, versions: released} = readVersionsMeta();
 const latest = released[0];
 
+// The home page shows the docs of the version served at the root.
+const root = rootVersion();
+const home = homeSections(readIndex(root).sections, urlsOf(root));
+
 const config: Config = {
   title: 'OpenNDX',
-  tagline: 'Open National Data Exchange',
+  tagline:
+    "One query to the data that organizations hold, with the consumer's access checked and the data owner's consent obtained where required.",
+  favicon: 'img/favicon.svg',
   url: 'https://openndx.github.io',
   baseUrl: '/openndx-core/',
   // GitHub Pages redirects a folder's URL without the slash to the one with it.
@@ -73,7 +80,9 @@ const config: Config = {
       {
         docs: false,
         blog: false,
-        pages: false,
+        // The home page only. Markdown under the repository root is the docs
+        // plugin's.
+        pages: {include: ['**/*.tsx']},
         theme: {customCss: './src/css/custom.css'},
       } satisfies Preset.Options,
     ],
@@ -81,7 +90,7 @@ const config: Config = {
 
   plugins: [
     [
-      './src/plugins/repoDocs.mts',
+      './src/plugins/repoDocs.ts',
       {
         path: '..',
         routeBasePath: '/',
@@ -120,6 +129,14 @@ const config: Config = {
       },
     ],
   ],
+
+  customFields: {
+    home: {
+      sections: home,
+      start: home[0]?.links[0],
+      overview: pagePathOf(root.base, OVERVIEW_PATH),
+    },
+  },
 
   themeConfig: {
     colorMode: {respectPrefersColorScheme: true},
