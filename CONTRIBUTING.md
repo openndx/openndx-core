@@ -240,10 +240,10 @@ These rules cover code, configuration and tests. Reviewers, including CodeRabbit
 - **Stay country-agnostic.** Code, configuration, tests and docs use no real country's names, ID formats, currencies, laws or other terms. Examples and sample data use Farajaland, a fictional country. The copyright holder's name in the license header is fine.
 - **Fail closed.** When authentication, authorization or a consent check fails or errors, deny the request.
 - **Validate input at the edge.** Reject a malformed or incomplete request with 400 before anything is written. Take the caller's identity from the verified token, not from the request.
-- **Protect personal data.** Keep personal data, tokens, secrets and provider data out of logs, audit records and error messages. Ask for and store only the fields a feature needs.
+- **Protect personal data.** Keep personal data, tokens, secrets and provider data out of logs and error messages. Audit records hold only the identifiers that [internal/audit](internal/audit/README.md) lists, such as the data owner's ID and the actor's token `sub`. Ask for and store only the fields a feature needs.
 - **Handle every error.** Wrap it with context (`fmt.Errorf("…: %w", err)`), return it, and map it to the right HTTP status. Don't panic in a request path or drop an error.
 - **Test the change.** Add or update tests for any behavior that you add or change, and give a bug fix a test that fails without the fix. Tests don't sleep, depend on map order or read the clock directly.
-- **Bound calls to other services.** Pass the request's `context.Context`, and set a timeout.
+- **Bound calls to other services.** Pass the request's `context.Context`, and set a timeout. Compensation and other cleanup that must still run after the request is canceled use `context.WithoutCancel` with their own timeout, as the ThunderID client's `deleteAfterFailure` does.
 - **Grant the least privilege.** A new scope, role or workflow permission grants only what the change needs.
 - **Add a dependency only when it's needed**, with a license compatible with Apache-2.0.
 

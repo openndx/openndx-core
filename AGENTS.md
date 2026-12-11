@@ -82,8 +82,8 @@ A consumer sends one GraphQL query to the **Orchestration Engine**. The OE plans
   - Stay country-agnostic: no real country's names, ID formats, currencies, laws or other terms. Examples and sample data use Farajaland, a fictional country. The copyright holder's name in the license header is fine.
   - Fail closed: an authentication, authorization or consent failure or error denies the request.
   - Validate input at the edge, with 400 before any write, and take the caller's identity from the verified token.
-  - Keep personal data, tokens, secrets and provider data out of logs, audit records and errors; ask for and store only the fields needed.
+  - Keep personal data, tokens, secrets and provider data out of logs and errors. Audit records hold only the identifiers `internal/audit/README.md` lists, such as the data owner's ID and the actor's token `sub`. Ask for and store only the fields needed.
   - Handle every error: wrap it with `%w`, return it and map it to the right status. No panics in a request path, and no dropped errors.
   - Add or update tests for every behaviour change; a bug fix adds a test that fails without it. Tests don't sleep, depend on map order or read the clock directly.
-  - Outbound calls take the request's context and have a timeout.
+  - Outbound calls take the request's context and have a timeout. Compensation and other cleanup use `context.WithoutCancel` with their own timeout, as `internal/pb/idp/thunderid/client.go` does.
   - Grant the least privilege, and add a dependency only when it's needed, with an Apache-2.0-compatible license.
