@@ -61,7 +61,7 @@ A consumer sends one GraphQL query to the **Orchestration Engine**. The OE plans
 
 ## Conventions
 
-- Commit and PR titles are conventional commits with a scope, `!` for breaking changes, e.g. `refactor(pdp,pb)!: ...`. PR bodies use `.github/pull_request_template.md` with every section kept.
+- Commit and PR titles are conventional commits, `!` for breaking changes, e.g. `refactor(pdp,pb)!: ...`. The scope names the area the change affects; a repo-wide change leaves it out. PR bodies use `.github/pull_request_template.md` with every section kept.
 - Branches are `<type>/<issue#>-<slug>`, and release branches are `chore/release-vX.Y.Z`. Work happens on forks; PRs target `openndx/openndx-core` `main`.
 - Only a release PR changes `version.txt` and `CHANGELOG.md`, and it changes nothing else: merging it tags and releases that version (`docs/RELEASE.md`). The `draft-changelog` skill drafts the two. In any other PR, put what deployers must do under the PR template's Deployment Notes, which the release's CHANGELOG section is written from.
 - Every source file starts with the SPDX header from `.github/license-header.tmpl`, in the file type's comment syntax (Helm templates use a `{{- /* */ -}}` template comment). `make license` adds it to new files; CI fails on a file without it. `scripts/license-headers.sh` lists the exclusions.
@@ -74,3 +74,16 @@ A consumer sends one GraphQL query to the **Orchestration Engine**. The OE plans
   - Write short sentences in plain words. Keep names, codes and values exact, and use one term per concept.
   - Mark planned features as planned, copy examples from a real run, and start each section with its point.
   - In comments, say why, not what; leave out a comment that only repeats the code.
+- Code, configuration and tests follow these rules, which `CONTRIBUTING.md` also lists under Code Rules; change both together:
+  - Fix the root cause, not the symptom: no special case, retry or sleep that hides a problem, and no ignored error. If the cause can't be fixed in the same PR, file an issue and link it.
+  - No hacks: no commented-out or dead code, copied logic, magic values or global mutable state. A `//nolint`, skipped test or disabled check carries a comment saying why.
+  - Keep concerns separate: handlers do HTTP, services hold the rules, models hold storage. A bounded context uses another only through an interface it declares, as `internal/pdp/decision` does, wired in `cmd/<svc>/main.go`. Vendor-specific code, such as the ThunderID client, stays behind an interface.
+  - Read anything that differs between deployments from configuration, with its default documented; never hardcode it.
+  - Stay country-agnostic: no real country's names, ID formats, currencies, laws or other terms. Examples and sample data use Farajaland, a fictional country. The copyright holder's name in the license header is fine.
+  - Fail closed: an authentication, authorization or consent failure or error denies the request.
+  - Validate input at the edge, with 400 before any write, and take the caller's identity from the verified token.
+  - Keep personal data, tokens, secrets and provider data out of logs and errors. Audit records hold only the identifiers `internal/audit/README.md` lists, such as the data owner's ID and the actor's token `sub`. Ask for and store only the fields needed.
+  - Handle every error: wrap it with `%w`, return it and map it to the right status. No panics in a request path, and no dropped errors.
+  - Add or update tests for every behaviour change; a bug fix adds a test that fails without it. Tests don't sleep, depend on map order or read the clock directly.
+  - Outbound calls take the request's context and have a timeout. Compensation and other cleanup use `context.WithoutCancel` with their own timeout, as `internal/pb/idp/thunderid/client.go` does.
+  - Grant the least privilege, and add a dependency only when it's needed, with an Apache-2.0-compatible license.
