@@ -165,6 +165,8 @@ Every Go target works on the whole module. For the full list of commands, run `m
 | `make linkcheck`        | Checks the links and `#anchors` in the Markdown files with lychee. Needs Docker.                                                 |
 | `make prose`            | Checks spelling and term casing in the Markdown files with Vale. Needs Docker.                                                   |
 | `make docs-check`       | Runs `make mdlint`, `make linkcheck` and `make prose`                                                                            |
+| `make docs-site`        | Builds the [documentation site](#documentation-site) into `website/build`. It fails on a broken link or anchor.                  |
+| `make docs-site-serve`  | Serves the documentation site at <http://localhost:3000/openndx-core/>, and reloads it when a page changes                       |
 | `make clean`            | Removes `bin/` and the coverage files                                                                                            |
 
 Before you push, run `make fmt` and `make check`, and `make docs-check` when you change Markdown.
@@ -205,6 +207,14 @@ make test-integration
 This runs `tests/integration/run-local-tests.sh`, which starts the databases and services defined in `docker-compose.db.yml` and `docker-compose.test.yml`, runs `go test -race ./...`, and then removes the containers and their volumes. Before starting them, it runs `go mod tidy` in `tests/integration` and stops if `go.mod` or `go.sum` then has uncommitted changes, unless `SKIP_GO_MOD_CHECK` is set.
 
 Many of the tests are skipped, rather than failed, when a database or service they need is unreachable, so check the skip messages in the output.
+
+### Documentation Site
+
+The Markdown files are also published as a website on GitHub Pages, built with [Docusaurus](https://docusaurus.io/) from [`website/`](website). Its pages are the files the [documentation index](docs/README.md) lists, read where they are, and the index's sections are the site's sidebar. A Markdown file the index doesn't list stays on GitHub only. A link to any other file, such as a Go package or a `config.example.yaml`, opens it on GitHub.
+
+The site has a version for each release line from 0.8, built from the line's newest release tag, and serves `main`'s docs beside them. `make docs-site` and `make docs-site-serve` build the versions from the tags in your clone, so run `git fetch --tags` first to see them.
+
+To preview your changes, run `make docs-site-serve` and open <http://localhost:3000/openndx-core/>. It reloads when you change a page, but reads `docs/README.md` only at startup, so restart it after you change the index. Search works only in a full build: run `make docs-site`, then `pnpm serve` in `website/`, and open the same address.
 
 ## Making Changes
 
@@ -295,7 +305,7 @@ Each component's validate workflow runs when a pull request changes that compone
 
 The integration tests run when a pull request changes the Orchestration Engine, the Policy Decision Point or the Consent Engine, a shared package they use, `go.mod`, `go.sum` or `tests/integration`. The `paths` filters in `.github/workflows/integration-tests.yml` list them.
 
-The Docs CI workflow runs `make mdlint`, `make linkcheck` and `make prose` when a pull request changes a Markdown file or a docs check setting. The prose check lists Vale's findings without failing; add a word it doesn't know to [`.github/styles/config/vocabularies/OpenNDX/accept.txt`](.github/styles/config/vocabularies/OpenNDX/accept.txt).
+The Docs CI workflow runs `make mdlint`, `make linkcheck`, `make prose` and `make docs-site` when a pull request changes a Markdown file, a docs check setting or the [documentation site](#documentation-site). The prose check lists Vale's findings without failing; add a word it doesn't know to [`.github/styles/config/vocabularies/OpenNDX/accept.txt`](.github/styles/config/vocabularies/OpenNDX/accept.txt).
 
 A TruffleHog secret scan and the [license header check](#license-headers) run on every pull request, and CodeRabbit, an automated reviewer, also comments on pull requests.
 

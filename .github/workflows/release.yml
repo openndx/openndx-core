@@ -545,3 +545,25 @@ jobs:
         uses: actions/attest-build-provenance@v3
         with:
           subject-checksums: ./dist/checksums.txt
+
+  # ---------------------------------------------------------------------------
+  # Redeploys the documentation site, so it serves this release line's docs
+  # from the new tag. The site lists the published releases, so this runs once
+  # the GitHub Release exists. A release created with GITHUB_TOKEN triggers no
+  # workflow, and a dispatch is the exception, as in auto-tag.yml. A
+  # pre-release has no docs version.
+  # ---------------------------------------------------------------------------
+  docs-site:
+    name: Redeploy the Docs Site
+    needs: goreleaser
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # start docs-site.yml
+    steps:
+      - name: Start the docs site deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run docs-site.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "Started docs-site.yml: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/docs-site.yml"

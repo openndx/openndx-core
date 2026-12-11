@@ -18,6 +18,7 @@
 (?i)deployers?
 (?i)dev
 (?i)Dockerfiles?
+(?i)Docusaurus
 (?i)DTOs
 (?i)enum
 (?i)env
