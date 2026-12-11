@@ -210,10 +210,24 @@ Many of the tests are skipped, rather than failed, when a database or service th
 
 - Keep each pull request focused on a single issue. If a change is large, consider splitting it into a series of smaller pull requests.
 - Add or update tests for any behavior that you add or change.
-- Update the documentation that your change affects, including the component's README.
-- Write comments and documentation about the code as it is now: what it does and why. Leave out its history, such as what it used to do, what was removed or renamed, or which pull request changed it. Commit messages and release notes record that.
-- Each service describes its API in `cmd/<svc>/openapi.yaml`. Any change to a route, a request or response body, a query parameter, a status code, an error code, a required scope or a validation rule must update the specification in the same pull request. The specification describes what the code does. If the code and the specification disagree because the code is wrong, file an issue rather than documenting the intended behavior as if it had shipped.
+- Update the documentation that your change affects, including the component's README, as [Writing Documentation](#writing-documentation) describes.
+- Each service describes its API in `cmd/<svc>/openapi.yaml`. Any change to a route, a request or response body, a query parameter, a status code, an error code, a required scope or a validation rule must update the specification in the same pull request.
 - The Admin and Member portals are paused prototypes. Please do not change them.
+
+### Writing Documentation
+
+These rules cover the Markdown docs, the OpenAPI specifications and code comments.
+
+- **Describe the code as it is now:** exactly what it does, and why. Leave out its history, such as what it used to do, what was removed or renamed, or which pull request changed it, and time words such as "currently", "now", "new" and "no longer". Commit messages, pull requests and release notes record the history.
+- **Check each statement against the code.** If the code is wrong, file an issue rather than documenting the intended behavior as if it had shipped.
+- **Cover errors, defaults, limits and empty input**, not only the usual case.
+- **State each fact once**, where it is defined, and link to it from elsewhere: versions in `go.mod` and `package.json`, routes and error codes in `openapi.yaml`, and configuration keys in each service's README or `CONFIGURATION.md`. A copy goes out of date when the source changes. A one-line summary with a link is fine.
+- **Write simply:** short sentences, plain words, and exact names, codes and values.
+- **Use one term for each concept**, such as allow-list, field policy or consent bypass grant, and define it where it first appears.
+- **Mark planned features as planned**, or leave them out.
+- **Copy examples from a real run**, so that commands, requests and queries work as written.
+- **Start each section with its point**, for the reader the document is for: someone who runs OpenNDX, integrates with it or contributes to it.
+- **In code comments, say why, not what.** Leave out a comment that only repeats the code.
 
 ### License Headers
 
