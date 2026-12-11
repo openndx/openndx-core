@@ -6,22 +6,32 @@
 import { LogIn, Shield } from 'lucide-react';
 import React from 'react';
 import { useAuth } from 'react-oidc-context';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import UserHeader from '../components/UserHeader';
 import { PortalAction } from '../constants/portalAction';
 import { useConsent } from '../contexts/ConsentContext';
+import { useSignIn } from '../hooks/useSignIn';
 import { formatDate, formatFieldName } from '../utils/format';
 
 const ConsentPage: React.FC = () => {
-  const { consentRecord, isSubmitting, handleConsentDecision, isFetchingConsent, signIn, consentId } = useConsent();
-  const { isAuthenticated, isLoading: isAuthLoading, user, signinRedirect, signoutRedirect } = useAuth();
+  const { consentRecord, isSubmitting, handleConsentDecision, isFetchingConsent, consentId } = useConsent();
+  const { isAuthenticated, isLoading: isAuthLoading, user, signoutRedirect, error: authError } = useAuth();
+  const signIn = useSignIn();
+  const location = useLocation();
   const userName = user?.profile?.given_name || user?.profile?.name || user?.profile?.email || user?.profile?.preferred_username || user?.profile?.sub || null;
 
+  // The sign-in callback lands on "/" and navigates to the page the sign-in started from. React Router
+  // applies that location in a transition, so this page can render once more with the callback URL
+  // (code and state, no consentId) after sign-in has finished. Wait for the new location rather than
+  // redirect to the list. A failed sign-in leaves the parameters in place, so it doesn't wait then.
+  const params = new URLSearchParams(location.search);
+  const isReturningFromSignIn = (params.has('code') || params.has('error')) && params.has('state') && !authError;
+
   // 1. Loading State
-  if (isAuthLoading || isFetchingConsent) {
+  if (isAuthLoading || isFetchingConsent || isReturningFromSignIn) {
     return (
       <div className="min-h-screen pb-12 bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center relative">
-        {isAuthenticated && <UserHeader userName={userName} onSignIn={() => signinRedirect()} onSignOut={() => signoutRedirect()} />}
+        {isAuthenticated && <UserHeader userName={userName} onSignOut={() => signoutRedirect()} />}
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
           <p className="text-gray-600">Loading consent details...</p>
@@ -68,7 +78,7 @@ const ConsentPage: React.FC = () => {
   if (!consentRecord) {
     return (
       <div className="min-h-screen pb-12 bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-        {isAuthenticated && <UserHeader userName={userName} onSignIn={() => signinRedirect()} onSignOut={() => signoutRedirect()} />}
+        {isAuthenticated && <UserHeader userName={userName} onSignOut={() => signoutRedirect()} />}
         <div className="bg-white p-8 rounded-lg shadow text-center text-gray-600">
           {consentId ? 'Unable to load consent record.' : 'No consent request ID found.'}
         </div>
@@ -79,7 +89,7 @@ const ConsentPage: React.FC = () => {
   // 4. Main Consent UI
   return (
     <div className="min-h-screen pb-12 bg-gradient-to-br from-blue-50 to-indigo-100 p-4 relative">
-      <UserHeader userName={userName} onSignIn={() => signinRedirect()} onSignOut={() => signoutRedirect()} />
+      <UserHeader userName={userName} onSignOut={() => signoutRedirect()} />
       <div className="max-w-2xl mx-auto py-8">
         <div className="bg-white rounded-lg shadow-lg overflow-hidden">
           <div className="bg-indigo-600 text-white p-6">

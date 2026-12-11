@@ -5,9 +5,10 @@
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AuthProvider, type AuthProviderProps } from "react-oidc-context";
+import { type AuthProviderProps } from "react-oidc-context";
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.tsx';
+import RoutedAuthProvider from './components/RoutedAuthProvider';
 import { ConsentProvider } from './contexts/ConsentContext';
 import type { AppConfig } from './types/config';
 import './index.css';
@@ -41,20 +42,16 @@ const oidcConfig: AuthProviderProps = {
   redirect_uri: window.configs.idpSignInRedirectUrl,
   post_logout_redirect_uri: window.configs.idpSignOutRedirectUrl,
   scope: window.configs.idpScope || 'openid profile email',
-  onSigninCallback: () => {
-    // Remove query params (code, state) after successful login
-    window.history.replaceState({}, document.title, window.location.pathname);
-  }
 };
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AuthProvider {...oidcConfig}>
-      <BrowserRouter>
+    <BrowserRouter>
+      <RoutedAuthProvider settings={oidcConfig}>
         <ConsentProvider>
           <App />
         </ConsentProvider>
-      </BrowserRouter>
-    </AuthProvider>
+      </RoutedAuthProvider>
+    </BrowserRouter>
   </StrictMode>,
 )

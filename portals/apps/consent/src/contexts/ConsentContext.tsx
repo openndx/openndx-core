@@ -18,7 +18,6 @@ interface ConsentContextType {
 
   handleConsentDecision: (decision: PortalAction) => Promise<void>;
   isFetchingConsent: boolean;
-  signIn: () => void;
 }
 
 const ConsentContext = createContext<ConsentContextType | undefined>(undefined);
@@ -39,32 +38,15 @@ export const ConsentProvider: React.FC<{ children: ReactNode }> = ({ children })
 
   const [consentRecord, setConsentRecord] = useState<ConsentRecord | null>(null);
   const [error, setError] = useState('');
-  const [consentId, setConsentId] = useState<string | null>(() => {
-    // Initial state from the URL (front-channel redirect), then localStorage (restored after the
-    // OIDC sign-in round trip), or null
-    return new URLSearchParams(window.location.search).get('consentId') ?? localStorage.getItem('consentId');
-  });
+
+  // 1. The consent ID is read from the URL (the link to the portal carries ?consentId=). Sign-in
+  //    returns to the page it started from, query string included (useSignIn), so it is still there.
+  const consentId = new URLSearchParams(location.search).get('consentId');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isFetchingConsent, setIsFetchingConsent] = useState(false);
 
   const CONSENT_ENGINE_PATH = window?.configs?.consentEngineUrl;
-
-  // 1. Handle Consent ID Extraction
-  useEffect(() => {
-    const searchParams = new URLSearchParams(location.search);
-    const idFromUrl = searchParams.get('consentId');
-
-    if (idFromUrl) {
-      // Persist so the ID survives the OIDC sign-in redirect, which drops the query string
-      localStorage.setItem('consentId', idFromUrl);
-      if (idFromUrl !== consentId) {
-        console.log('ConsentContext: Found consentId in URL, updating state:', idFromUrl);
-        setConsentId(idFromUrl);
-      }
-    }
-    // If not in URL, we already initialized from localStorage in useState initializer.
-  }, [location.search, consentId]);
 
 
   // 2. Fetch Consent when Auth is Ready + Consent ID is present
@@ -77,8 +59,8 @@ export const ConsentProvider: React.FC<{ children: ReactNode }> = ({ children })
 
     if (auth.isLoading) return;
 
-    // Only the single-consent page consumes this record. Other routes (e.g. the self-service
-    // list) must not be redirected by a stale consentId left in storage by a previous user.
+    // Only the single-consent page consumes this record. /error keeps the query string for its
+    // Try Again button, and must not fetch the record again.
     if (location.pathname !== '/') return;
 
     if (!consentId) {
@@ -132,7 +114,8 @@ export const ConsentProvider: React.FC<{ children: ReactNode }> = ({ children })
         console.error("ConsentContext: Fetch Error", err);
         const errorMessage = err instanceof Error ? err.message : "Failed to load consent request.";
         setError(errorMessage);
-        navigate('/error');
+        // Keeps ?consentId= so the error page's Try Again returns to this consent
+        navigate({ pathname: '/error', search: location.search });
       } finally {
         setIsFetchingConsent(false);
       }
@@ -140,7 +123,7 @@ export const ConsentProvider: React.FC<{ children: ReactNode }> = ({ children })
 
     fetchConsent();
 
-  }, [consentId, auth.isAuthenticated, auth.isLoading, auth.user, CONSENT_ENGINE_PATH, consentRecord, navigate, location.pathname]);
+  }, [consentId, auth.isAuthenticated, auth.isLoading, auth.user, CONSENT_ENGINE_PATH, consentRecord, navigate, location.pathname, location.search]);
 
   const handleConsentDecision = async (decision: PortalAction) => {
     if (!consentRecord || !consentRecord.consentId) return;
@@ -173,7 +156,6 @@ export const ConsentProvider: React.FC<{ children: ReactNode }> = ({ children })
       }
 
       // Success
-      localStorage.removeItem('consentId');
       navigate('/success');
 
       // Delay closing or redirect logic
@@ -192,14 +174,10 @@ export const ConsentProvider: React.FC<{ children: ReactNode }> = ({ children })
       console.error("ConsentContext: Decision Error", err);
       const errorMessage = err instanceof Error ? err.message : "Failed to submit decision";
       setError(errorMessage);
-      navigate('/error');
+      navigate({ pathname: '/error', search: location.search });
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const signIn = () => {
-    auth.signinRedirect();
   };
 
   return (
@@ -211,7 +189,6 @@ export const ConsentProvider: React.FC<{ children: ReactNode }> = ({ children })
         consentId,
         handleConsentDecision,
         isFetchingConsent,
-        signIn
       }}
     >
       {children}

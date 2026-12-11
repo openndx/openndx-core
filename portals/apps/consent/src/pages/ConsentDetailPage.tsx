@@ -30,19 +30,20 @@ const ConsentDetailPage: React.FC = () => {
   const consentEngineUrl = window?.configs?.consentEngineUrl;
 
   const [consent, setConsent] = useState<ConsentRecord | null>(null);
-  const [isFetching, setIsFetching] = useState(false);
+  // True from the start: the first fetch begins as soon as the owner is signed in
+  const [isFetching, setIsFetching] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [decisionError, setDecisionError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isConfirmingRevoke, setIsConfirmingRevoke] = useState(false);
   const [revokeNotice, setRevokeNotice] = useState('');
 
-  const fetchConsent = useCallback(async () => {
+  // Loads the consent and sets state only in the request's callbacks, once it settles, so the effect
+  // below can call it. An event handler marks the fetch as started first (refetch).
+  const fetchConsent = useCallback(() => {
     if (!token || !consentId) return;
 
-    setIsFetching(true);
-    setLoadError('');
-    try {
+    const request = async (): Promise<ConsentRecord> => {
       const response = await fetch(`${consentEngineUrl}/consents/${consentId}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -58,15 +59,21 @@ const ConsentDetailPage: React.FC = () => {
       if (!response.ok) {
         throw new Error(`Failed to load the consent request (Status: ${response.status})`);
       }
+      return response.json();
+    };
 
-      const data: ConsentRecord = await response.json();
-      setConsent(data);
-    } catch (err: unknown) {
-      console.error('ConsentDetailPage: Fetch Error', err);
-      setLoadError(err instanceof Error ? err.message : 'Failed to load the consent request.');
-    } finally {
-      setIsFetching(false);
-    }
+    request()
+      .then(
+        (data) => {
+          setConsent(data);
+          setLoadError('');
+        },
+        (err: unknown) => {
+          console.error('ConsentDetailPage: Fetch Error', err);
+          setLoadError(err instanceof Error ? err.message : 'Failed to load the consent request.');
+        },
+      )
+      .finally(() => setIsFetching(false));
   }, [token, consentId, consentEngineUrl]);
 
   useEffect(() => {
@@ -74,6 +81,12 @@ const ConsentDetailPage: React.FC = () => {
       fetchConsent();
     }
   }, [isAuthenticated, fetchConsent]);
+
+  const refetch = () => {
+    setIsFetching(true);
+    setLoadError('');
+    fetchConsent();
+  };
 
   const handleDecision = async (decision: PortalAction) => {
     if (!token || !consent) return;
@@ -96,7 +109,7 @@ const ConsentDetailPage: React.FC = () => {
           ? 'This consent is no longer active. It may have expired or already been revoked.'
           : 'This request is no longer pending. It may have expired or already been decided.');
         setIsConfirmingRevoke(false);
-        fetchConsent();
+        refetch();
         return;
       }
       if (!response.ok) {
@@ -107,7 +120,7 @@ const ConsentDetailPage: React.FC = () => {
       if (decision === PortalAction.revoke) {
         setIsConfirmingRevoke(false);
         setRevokeNotice(`You revoked access for ${appName}. It can no longer use this data without asking you again.`);
-        fetchConsent();
+        refetch();
         return;
       }
 
@@ -140,7 +153,7 @@ const ConsentDetailPage: React.FC = () => {
 
   return (
     <div className="min-h-screen pb-12 bg-gradient-to-br from-blue-50 to-indigo-100 p-4 relative">
-      <UserHeader userName={userName} onSignIn={() => auth.signinRedirect()} onSignOut={() => auth.signoutRedirect()} />
+      <UserHeader userName={userName} onSignOut={() => auth.signoutRedirect()} />
       <div className="max-w-2xl mx-auto py-8 pt-20">
         <Link to="/consents" className="inline-flex items-center text-sm text-indigo-700 hover:text-indigo-900 mb-4">
           <ArrowLeft className="h-4 w-4 mr-1" />
