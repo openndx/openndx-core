@@ -38,6 +38,7 @@ A tag pushed by hand also starts `release.yml`, but it releases only if `version
    - builds the `ondx` archives and publishes them on the GitHub Release, with build provenance attestations that `gh attestation verify <archive> --repo openndx/openndx-core` checks;
    - creates the GitHub Release, titled `OpenNDX vX.Y.Z`. Its notes open with the version's `CHANGELOG.md` section, then list the images with their digests, the commands that install the chart and the CLI, and GitHub's list of the pull requests merged since the previous release, grouped by their [release-notes labels](../CONTRIBUTING.md#release-notes-labels);
    - updates the Homebrew tap, `openndx/homebrew-tap`, when the release is the highest and the `TAP_TOKEN` secret is set.
+6. **Redeploy the Docs Site** starts the [documentation site](../CONTRIBUTING.md#documentation-site)'s deploy on `main`, which rebuilds the release line's docs from the new tag. A pre-release has no docs version, so it skips this.
 
 Only the highest release becomes GitHub's latest release. The install commands in a pre-release's notes install that pre-release's own version.
 

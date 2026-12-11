@@ -1,0 +1,13 @@
+{
+  // For editors and `pnpm typecheck`. Docusaurus doesn't read it to build.
+  "extends": "@docusaurus/tsconfig",
+  "compilerOptions": {
+    // @docusaurus/tsconfig sets baseUrl, which TypeScript 6 deprecates.
+    "ignoreDeprecations": "6.0",
+    "strict": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "types": ["node", "@docusaurus/module-type-aliases"]
+  },
+  "exclude": [".docusaurus", "build", "versioned_docs", "versioned_sidebars"]
+}

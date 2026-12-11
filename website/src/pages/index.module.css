@@ -1,0 +1,59 @@
+/**
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 Lanka Software Foundation
+ */
+
+.hero {
+  padding: 5rem 0 4rem;
+  text-align: center;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ifm-color-primary) 20%, var(--ifm-background-color)), var(--ifm-background-color));
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+}
+
+.title {
+  margin-bottom: 1rem;
+  font-size: clamp(2.5rem, 6vw, 3.75rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.tagline {
+  max-width: 42rem;
+  margin: 0 auto 2rem;
+  font-size: 1.25rem;
+  color: var(--ifm-color-emphasis-800);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: center;
+}
+
+.cards {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+
+.card {
+  padding: 1.5rem;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: var(--ifm-card-border-radius);
+  background: var(--ifm-card-background-color);
+}
+
+.cardTitle {
+  margin-bottom: 0.75rem;
+  font-size: 1.25rem;
+}
+
+.cardLinks {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.cardLinks li + li {
+  margin-top: 0.35rem;
+}

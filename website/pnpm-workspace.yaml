@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
+# The documentation site is a pnpm project of its own, apart from the portals'
+# workspace, so a change to its dependencies never touches the portals'
+# lockfile.
+
+# Docusaurus's packages are released together: their one version is set here.
+catalog:
+  "@docusaurus/core": 3.10.2
+  "@docusaurus/faster": 3.10.2
+  "@docusaurus/module-type-aliases": 3.10.2
+  "@docusaurus/plugin-content-docs": 3.10.2
+  "@docusaurus/preset-classic": 3.10.2
+  "@docusaurus/theme-mermaid": 3.10.2
+  "@docusaurus/tsconfig": 3.10.2
+  "@docusaurus/types": 3.10.2
+
+allowBuilds:
+  "@swc/core": false
+  core-js: false
+
+# Every copy of the docs plugin is the site's own. The search plugin depends on
+# it too, and a second copy would come with React contexts that the site's
+# pages don't provide.
+overrides:
+  "@docusaurus/plugin-content-docs": "catalog:"
+
+# Fail the install when Node.js or pnpm don't satisfy package.json `engines`.
+engineStrict: true
