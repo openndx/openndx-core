@@ -27,6 +27,8 @@ stateDiagram-v2
 | Same fields                              | The existing consent is returned unchanged.                                                                                                                                          |
 | Different fields                         | The existing consent is set to `revoked` (with `updatedBy` = `System: revoked due to new consent with different fields`) and a new `pending` consent is created, in one transaction. |
 
+Two field lists are the same only if they match entry by entry, in order, on `fieldName`, `schemaId`, `displayName`, `description` and `owner`. The same fields in a different order count as different fields.
+
 A partial unique index on `(owner_id, app_id)` for `pending` and `approved` rows enforces the one-active-consent rule in the database.
 
 Required in the request: `appId`, `consentRequirement.ownerId` and at least one entry in `consentRequirement.fields`, each with `fieldName` and `schemaId`. The fields are the `consentRequiredFields` that the Policy Decision Point returned.
@@ -51,7 +53,7 @@ There is no background job. A consent is marked `expired` the next time it is re
 - listing the owner's consents,
 - trying to approve, reject or revoke it.
 
-The write is conditional on the status that was read, so a concurrent decision is never overwritten. Because of this, a consumer polling `GET /internal/api/v1/consents` always sees the effective status.
+A consumer polling `GET /internal/api/v1/consents` therefore always sees the effective status. The portal API writes the change only if the status is still the one it read, so it never overwrites a concurrent decision. The internal API writes it without that check.
 
 ## Deciding in the portal
 

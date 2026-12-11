@@ -483,27 +483,13 @@ components:
 
     ErrorResponse:
       type: object
+      required:
+        - error
       properties:
         error:
           type: string
           description: Error message
-          example: "Invalid request format"
-        code:
-          type: string
-          description: Error code
-          example: "INVALID_REQUEST"
-        details:
-          type: object
-          description: Additional error details
-          properties:
-            field:
-              type: string
-              description: Field that caused the error
-              example: "application_id"
-            message:
-              type: string
-              description: Detailed error message
-              example: "application_id is required"
+          example: "applicationId is required"
 
     FieldPolicyCreateRequest:
       type: object

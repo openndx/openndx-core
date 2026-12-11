@@ -56,7 +56,7 @@ Every key, its default and the environment variable it replaces: [CONFIGURATION.
 
 ## API
 
-All routes are under `/api/v1` and need `Authorization: Bearer <token>`. Full schemas: [openapi.yaml](openapi.yaml). Success responses are the bare resource, lists are `{items, count}`, and errors are `{"error": "<message>"}`.
+All routes are under `/api/v1` and need `Authorization: Bearer <token>`. Full schemas: [openapi.yaml](openapi.yaml). Success responses are the bare resource, lists are `{items, count}`, and errors are `{"error": "<message>"}`. A failed token or scope check (401 or 403) returns `{"error": "<code>", "message": "<message>"}` instead.
 
 | Resource                | Endpoints                                                                                                     | Scope                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------ |

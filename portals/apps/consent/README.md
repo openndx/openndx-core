@@ -38,7 +38,7 @@ docker compose up --build consent-portal
 
 Open <http://localhost:5173>. The container serves the built app with nginx on port 80 (mapped to 5173) and answers `GET /health`.
 
-For development, run from `portals/` (Node 24+, pnpm; see [portals/README.md](../../README.md)):
+For development, run from `portals/` (Node 24.15+ and pnpm 12; see [portals/README.md](../../README.md)):
 
 ```bash
 pnpm install

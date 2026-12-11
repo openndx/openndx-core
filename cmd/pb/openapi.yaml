@@ -288,7 +288,9 @@ paths:
     
     put:
       summary: Update schema
-      description: Update an existing schema
+      description: |
+        Update an existing schema. A new `sdl` is saved in PB only: the
+        schema's field policies in the PDP stay as they were.
       operationId: updateSchema
       tags:
         - Schemas
@@ -708,10 +710,13 @@ paths:
     put:
       summary: Update application policy
       description: |
-        Replaces an existing application's allow-list: the schema fields it is
-        granted access to and, optionally, the PDP grant duration. Field/policy
-        updates go through this endpoint rather than the general application
-        update endpoint.
+        Replaces the application's selected fields, and grants it access to
+        each of them in the PDP for `grantDuration` (`30d` if left out),
+        renewing the grants it already holds. A field left out keeps its PDP
+        grant until the grant expires or is revoked with
+        `DELETE /api/v1/schemas/{schemaId}/field-policies/{id}/allowlist/{applicationId}`.
+        Field/policy updates go through this endpoint rather than the general
+        application update endpoint.
       operationId: updateApplicationPolicy
       tags:
         - Applications
@@ -1613,7 +1618,7 @@ components:
           items:
             $ref: '#/components/schemas/SelectedFieldRecord'
           minItems: 1
-          description: Replaces the application's allow-list of schema fields
+          description: Replaces the application's selected fields
         grantDuration:
           $ref: '#/components/schemas/GrantDurationType'
 
@@ -1735,16 +1740,17 @@ components:
 
     Error:
       type: object
+      required:
+        - error
       properties:
         error:
           type: string
-          description: Error message
-        code:
+          description: |
+            Error message. When the token or scope check fails, a code such as
+            `unauthorized` or `forbidden`, with the message in `message`.
+        message:
           type: string
-          description: Error code
-        details:
-          type: object
-          description: Additional error details
+          description: Error message, sent when the token or scope check fails.
 
   responses:
     BadRequest:

@@ -5,8 +5,7 @@ package federator_test
 
 // Golden tests for FederateQuery.
 //
-// These tests pin the observable behaviour of the federation pipeline so the
-// refactor in docs/DESIGN-oe-federator-decoupling.md can proceed safely. They
+// These tests pin the observable behaviour of the federation pipeline. They
 // only touch the federator through its exported API and talk to fake providers,
 // PDP and consent engine over HTTP, so they survive internal restructuring.
 // When the constructor changes, update newGoldenFederator only.

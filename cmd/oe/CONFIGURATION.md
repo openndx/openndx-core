@@ -122,7 +122,7 @@ The image contains only the binary, so the schema, like the config file, is moun
 
 At startup the OE validates the schema against the GraphQL spec (with [gqlparser](https://github.com/vektah/gqlparser)) and compiles it once.
 
-Leaf fields in the schema must carry `@sourceInfo(schemaId, providerField)`, with both set. The schema may declare the directive itself; if it doesn't, the OE adds `directive @sourceInfo(schemaId: String!, providerField: String!) on FIELD_DEFINITION`. See [schema.graphql](schema.graphql) for a sample.
+Leaf fields in the schema must carry `@sourceInfo(schemaId, providerField)`, with both set. The OE doesn't check this: a leaf without it is never fetched, so it resolves to `null`, which on a non-null field is an error. The schema may declare the directive itself; if it doesn't, the OE adds `directive @sourceInfo(schemaId: String!, providerField: String!) on FIELD_DEFINITION`. See [schema.graphql](schema.graphql) for a sample.
 
 A list field with `@sourceInfo` points at a list in the provider's response, and its item fields are read from each item. An item field's `providerField` is either the full path, starting with the list's path (`vehicle.getVehicleInfos.data.make`), or just the field's name in the item (`make`).
 

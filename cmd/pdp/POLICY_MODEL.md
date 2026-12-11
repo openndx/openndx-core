@@ -33,7 +33,7 @@ A field that requires neither is public. Any authenticated application reads it 
 
 ## Access grants
 
-An access grant gives one application access to one field until it expires. A grant is either **plain** or a **consent bypass** grant. A field's allow-list is the set of applications that hold an `active` plain grant for it. The application is identified by its OIDC `client_id`.
+An access grant gives one application access to one field until it expires. A grant is either **plain** or a **consent bypass** grant. A field's allow-list is the set of applications that hold an `active` grant for it, plain or consent bypass. The application is identified by its OIDC `client_id`.
 
 | Property                 | Meaning                                                                                                            |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
