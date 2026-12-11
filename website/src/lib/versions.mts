@@ -4,16 +4,17 @@
  */
 
 // The docs versions: "current", which is main read from the working tree, and
-// one per release line, which scripts/versions.ts exports from the line's
-// newest release tag into website/versioned_docs/version-X.Y/.
+// one per release line, which scripts/generate-versions.mts exports from the
+// line's newest release tag into website/versioned_docs/version-X.Y/.
 
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {pagesOf, parseDocsIndex} from './docsIndex.ts';
-import {INDEX_PATH, REPO_ROOT, SITE_DIR, VERSIONED_DOCS_DIR, VERSIONS_META_DIR} from './site.ts';
+import {pagesOf, parseDocsIndex} from './docsIndex.mts';
+import type {IndexSection} from './docsIndex.mts';
+import {INDEX_PATH, REPO_ROOT, SITE_DIR, VERSIONED_DOCS_DIR, VERSIONS_META_DIR} from './site.mts';
 
-/** What scripts/versions.ts records about a released version. */
+/** What scripts/generate-versions.mts records about a released version. */
 export interface ReleasedVersion {
   /** The version's name, its minor line: `0.8`. */
   name: string;
@@ -57,6 +58,14 @@ export function treeFileOf(name: string): string {
   return path.join(VERSIONS_META_DIR, `${name}.files`);
 }
 
+let currentIndex: IndexSection[] | undefined;
+
+/** main's documentation index, read from the working tree. */
+export function readCurrentIndex(): IndexSection[] {
+  currentIndex ??= parseDocsIndex(fs.readFileSync(path.join(REPO_ROOT, INDEX_PATH), 'utf8'));
+  return currentIndex;
+}
+
 let versions: Map<string, DocsVersion> | undefined;
 
 /** Every docs version, current first. */
@@ -71,7 +80,7 @@ export function docsVersions(): Map<string, DocsVersion> {
     name: 'current',
     ref: 'main',
     base: latest ? '/next' : '',
-    pages: pagesOf(parseDocsIndex(fs.readFileSync(path.join(REPO_ROOT, INDEX_PATH), 'utf8'))),
+    pages: pagesOf(readCurrentIndex()),
     tree: once(() => treeOf(execFileSync('git', ['ls-files', '-z'], {cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 << 20}).split('\0'))),
   });
   for (const version of released) {
@@ -109,7 +118,8 @@ export function locateDoc(filePath: string): {version: DocsVersion; repoPath: st
   return {version: docsVersions().get('current')!, repoPath: inRepo.split(path.sep).join('/')};
 }
 
-function treeOf(files: string[]): {files: Set<string>; dirs: Set<string>} {
+/** The files and folders of a repository tree, from the list of its files. */
+export function treeOf(files: string[]): {files: Set<string>; dirs: Set<string>} {
   const tree = {files: new Set<string>(), dirs: new Set<string>()};
   for (const file of files.filter(Boolean)) {
     tree.files.add(file);

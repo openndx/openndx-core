@@ -64,7 +64,7 @@ VALE_IMAGE := jdkato/vale:v3.24.0
 MD_FILES = $(shell git ls-files "*.md" ":!portals/apps/admin" ":!portals/apps/member")
 
 .DEFAULT_GOAL := help
-.PHONY: help setup build test test-integration fmt lint license license-check check mdlint mdlint-fix linkcheck prose docs-check docs-site docs-site-serve deps up down clean
+.PHONY: help setup build test test-integration fmt lint license license-check check mdlint mdlint-fix linkcheck prose docs-check docs-site docs-site-serve docs-site-test deps up down clean
 
 help: ## List the targets
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-17s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -125,6 +125,9 @@ docs-site: ## Build the documentation site into website/build (versions come fro
 
 docs-site-serve: ## Serve the documentation site at http://localhost:3000/openndx-core/, reloading on changes
 	cd website && pnpm install --frozen-lockfile && pnpm start
+
+docs-site-test: ## Typecheck the documentation site's code and run its unit tests
+	cd website && pnpm install --frozen-lockfile && pnpm typecheck && pnpm test
 
 deps: ## Start only the dependencies in Docker, to run the services natively (OTEL=1 adds OpenObserve)
 	docker compose $(COMPOSE_PROFILE) up -d $(DEPS)

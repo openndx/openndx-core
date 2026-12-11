@@ -33,6 +33,7 @@ make docs-check                         # markdownlint, lychee and Vale on the M
 make mdlint-fix                         # fix the Markdown lint findings and align the tables
 make docs-site                          # build the docs site (website/); fails on a broken link or anchor
 make docs-site-serve                    # preview it at http://localhost:3000/openndx-core/
+make docs-site-test                     # typecheck the site's code and run its unit tests
 ```
 
 - `make lint` and `make check` lint the whole module and fail on any issue; CI reports only issues on changed lines. `git fetch upstream && make lint LINT_FLAGS=--new-from-merge-base=upstream/main` shows what CI will report. The pre-commit hook can be skipped with `git commit --no-verify`.

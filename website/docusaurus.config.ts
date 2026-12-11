@@ -6,14 +6,15 @@
 // The OpenNDX documentation site. Its pages are the repository's Markdown
 // files, read where they are: the documentation index, docs/README.md, lists
 // them and is the sidebar. Each release line's docs come from its newest
-// release tag (scripts/versions.ts), and main's are served beside them.
+// release tag (scripts/generate-versions.mts), and main's are served beside
+// them.
 
 import type * as Preset from '@docusaurus/preset-classic';
 import type {Config} from '@docusaurus/types';
 import {themes as prismThemes} from 'prism-react-renderer';
-import {REPOSITORY_URL, slugOf} from './src/lib/site.ts';
-import {includedFiles, locateDoc, readVersionsMeta} from './src/lib/versions.ts';
-import repoLinks from './src/remark/repoLinks.ts';
+import {REPOSITORY_URL, slugOf} from './src/lib/site.mts';
+import {includedFiles, locateDoc, readVersionsMeta} from './src/lib/versions.mts';
+import repoLinks from './src/remark/repoLinks.mts';
 
 const {latestRelease, versions: released} = readVersionsMeta();
 const latest = released[0];
@@ -80,7 +81,7 @@ const config: Config = {
 
   plugins: [
     [
-      './src/plugins/repoDocs.ts',
+      './src/plugins/repoDocs.mts',
       {
         path: '..',
         routeBasePath: '/',

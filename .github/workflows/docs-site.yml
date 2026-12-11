@@ -59,7 +59,9 @@ jobs:
 
       - name: Build the site
         env:
-          # The version script lists the published releases with gh.
+          # Each release line's docs come from its newest published release,
+          # which the version script lists with gh.
+          DOCS_VERSIONS_SOURCE: releases
           GH_TOKEN: ${{ github.token }}
         run: make docs-site
 

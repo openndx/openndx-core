@@ -9,9 +9,10 @@
 // documentation index (docs/README.md) has no docs version, so v0.7.x and
 // earlier stay on GitHub.
 //
-// In GitHub Actions the releases are the repository's published releases, so a
-// tag whose release run failed has none. Elsewhere they are the local stable
-// tags (vX.Y.Z).
+// DOCS_VERSIONS_SOURCE says where the releases come from:
+//   tags      the clone's stable tags (vX.Y.Z). The default.
+//   releases  the repository's published GitHub Releases, listed with gh, so a
+//             tag whose release run failed has no docs. The workflows set it.
 //
 // Everything it writes is generated and Git ignores it: versioned_docs/,
 // versioned_sidebars/, versions.json and .versions/.
@@ -19,7 +20,8 @@
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {buildSidebar, pagesOf, parseDocsIndex} from '../src/lib/docsIndex.ts';
+import {pagesOf, parseDocsIndex} from '../src/lib/docsIndex.mts';
+import {buildSidebar} from '../src/lib/sidebar.mts';
 import {
   githubUrl,
   INDEX_PATH,
@@ -30,9 +32,9 @@ import {
   VERSIONED_SIDEBARS_DIR,
   VERSIONS_FILE,
   VERSIONS_META_DIR,
-} from '../src/lib/site.ts';
-import {treeFileOf} from '../src/lib/versions.ts';
-import type {ReleasedVersion, VersionsMeta} from '../src/lib/versions.ts';
+} from '../src/lib/site.mts';
+import {treeFileOf} from '../src/lib/versions.mts';
+import type {ReleasedVersion, VersionsMeta} from '../src/lib/versions.mts';
 
 interface Release {
   tag: string;
@@ -54,20 +56,24 @@ function gitSucceeds(...args: string[]): boolean {
   }
 }
 
-function releaseTags(): string[] {
-  if (process.env.GITHUB_ACTIONS === 'true') {
-    return execFileSync(
-      'gh',
-      ['release', 'list', '--repo', REPOSITORY, '--exclude-drafts', '--exclude-pre-releases', '--limit', '1000', '--json', 'tagName', '--jq', '.[].tagName'],
-      {encoding: 'utf8'},
-    ).split('\n');
+function releaseTags(source: string): string[] {
+  switch (source) {
+    case 'tags':
+      return git('tag', '--list', 'v*').split('\n');
+    case 'releases':
+      return execFileSync(
+        'gh',
+        ['release', 'list', '--repo', REPOSITORY, '--exclude-drafts', '--exclude-pre-releases', '--limit', '1000', '--json', 'tagName', '--jq', '.[].tagName'],
+        {encoding: 'utf8'},
+      ).split('\n');
+    default:
+      throw new Error(`DOCS_VERSIONS_SOURCE is "${source}"; it must be "tags" or "releases".`);
   }
-  return git('tag', '--list', 'v*').split('\n');
 }
 
 /** The stable releases, newest first. */
-function releases(): Release[] {
-  return releaseTags()
+function releases(source: string): Release[] {
+  return releaseTags(source)
     .flatMap((tag) => {
       const match = /^v(\d+)\.(\d+)\.(\d+)$/.exec(tag.trim());
       return match ? [{tag: match[0], major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3])}] : [];
@@ -80,7 +86,7 @@ function main(): void {
     fs.rmSync(generated, {recursive: true, force: true});
   }
 
-  const all = releases();
+  const all = releases(process.env.DOCS_VERSIONS_SOURCE || 'tags');
   const newestOfLine = new Map<string, Release>();
   for (const release of all) {
     const line = `${release.major}.${release.minor}`;

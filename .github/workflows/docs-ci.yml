@@ -110,10 +110,11 @@ jobs:
         run: make prose
 
   # ---------------------------------------------------------------------------
-  # Builds the documentation site, as docs-site.yml does before it deploys. The
-  # build fails on a broken link, anchor or Markdown link. It builds a docs
-  # version from each release line's newest published release, so it needs
-  # the tags and lists the releases with gh.
+  # Typechecks and unit-tests the documentation site's code, then builds the
+  # site as docs-site.yml does before it deploys. The build fails on a broken
+  # link, anchor or Markdown link. It builds a docs version from each release
+  # line's newest published release, so it needs the tags and lists the
+  # releases with gh.
   # ---------------------------------------------------------------------------
   docs-site:
     name: Docs Site
@@ -139,7 +140,11 @@ jobs:
           cache: pnpm
           cache-dependency-path: website/pnpm-lock.yaml
 
+      - name: Typecheck and test the site's code
+        run: make docs-site-test
+
       - name: Build the site
         env:
+          DOCS_VERSIONS_SOURCE: releases
           GH_TOKEN: ${{ github.token }}
         run: make docs-site

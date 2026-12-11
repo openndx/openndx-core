@@ -15,9 +15,9 @@
 import path from 'node:path';
 import type {Root} from 'mdast';
 import {visit} from 'unist-util-visit';
-import {githubUrl} from '../lib/site.ts';
-import {locateDoc} from '../lib/versions.ts';
-import type {DocsVersion} from '../lib/versions.ts';
+import {githubUrl} from '../lib/site.mts';
+import {locateDoc} from '../lib/versions.mts';
+import type {DocsVersion} from '../lib/versions.mts';
 
 export default function repoLinks() {
   return (tree: Root, file: {path?: string}): void => {
@@ -34,7 +34,7 @@ export default function repoLinks() {
 }
 
 /** The URL a link in the Markdown file at `fromPath` should have on the site. */
-export function rewriteLink(url: string, fromPath: string, version: DocsVersion): string {
+export function rewriteLink(url: string, fromPath: string, version: Pick<DocsVersion, 'ref' | 'pages' | 'tree'>): string {
   if (url === '' || url.startsWith('#') || url.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(url)) {
     return url;
   }

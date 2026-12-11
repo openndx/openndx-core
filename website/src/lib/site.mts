@@ -25,7 +25,7 @@ export const INDEX_PATH = 'docs/README.md';
 /** The home page. */
 export const HOME_PATH = 'README.md';
 
-// What scripts/versions.ts writes. Docusaurus reads the first three.
+// What scripts/generate-versions.mts writes. Docusaurus reads the first three.
 export const VERSIONED_DOCS_DIR = path.join(SITE_DIR, 'versioned_docs');
 export const VERSIONED_SIDEBARS_DIR = path.join(SITE_DIR, 'versioned_sidebars');
 export const VERSIONS_FILE = path.join(SITE_DIR, 'versions.json');
