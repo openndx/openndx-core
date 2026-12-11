@@ -8,11 +8,12 @@
 // listing a doc in the index is what puts it on the site.
 
 import path from 'node:path';
-import type {Link, Nodes} from 'mdast';
+import type {Nodes} from 'mdast';
 import {toString} from 'mdast-util-to-string';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import {unified} from 'unified';
+import {visit} from 'unist-util-visit';
 import {HOME_PATH, INDEX_PATH} from './site.mts';
 
 /** A link in the index. */
@@ -38,6 +39,31 @@ export interface IndexSection {
 /** The index's `##` sections, with the links of their lists and tables, in order. */
 export function parseDocsIndex(markdown: string): IndexSection[] {
   const tree = unified().use(remarkParse).use(remarkGfm).parse(markdown);
+  // A reference-style link, [text][id], takes its URL from the definition
+  // [id]: url, wherever that is in the index.
+  const definitions = new Map<string, string>();
+  visit(tree, 'definition', (definition) => {
+    definitions.set(definition.identifier, definition.url);
+  });
+  const firstLink = (node: Nodes): {url: string; label: string} | undefined => {
+    if (node.type === 'link') {
+      return {url: node.url, label: toString(node)};
+    }
+    if (node.type === 'linkReference') {
+      const url = definitions.get(node.identifier);
+      return url === undefined ? undefined : {url, label: toString(node)};
+    }
+    if ('children' in node) {
+      for (const child of node.children) {
+        const link = firstLink(child);
+        if (link) {
+          return link;
+        }
+      }
+    }
+    return undefined;
+  };
+
   const sections: IndexSection[] = [];
   let section: IndexSection | undefined;
   for (const node of tree.children) {
@@ -88,26 +114,10 @@ function linksOf(sections: IndexSection[]): IndexLink[] {
   );
 }
 
-function firstLink(node: Nodes): Link | undefined {
-  if (node.type === 'link') {
-    return node;
-  }
-  if ('children' in node) {
-    for (const child of node.children) {
-      const link = firstLink(child);
-      if (link) {
-        return link;
-      }
-    }
-  }
-  return undefined;
-}
-
-function indexLink(link: Link): IndexLink {
-  const label = toString(link);
-  const [target, hash = ''] = link.url.split('#', 2);
+function indexLink({url, label}: {url: string; label: string}): IndexLink {
+  const [target, hash = ''] = url.split('#', 2);
   if (isExternal(target)) {
-    return {label, target: link.url, hash: ''};
+    return {label, target: url, hash: ''};
   }
   // The index's links are relative to its own folder, docs/.
   return {label, target: path.posix.join(path.posix.dirname(INDEX_PATH), decodeURI(target)), hash};

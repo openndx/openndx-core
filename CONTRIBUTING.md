@@ -215,7 +215,7 @@ The Markdown files are also published as a website on GitHub Pages, built with [
 
 The site has a version for each release line from 0.8, built from the line's newest release tag, and serves `main`'s docs beside them. `make docs-site` and `make docs-site-serve` build the versions from the tags in your clone, so run `git fetch --tags` first to see them; CI builds them from the published releases instead (`DOCS_VERSIONS_SOURCE=releases`).
 
-To preview your changes, run `make docs-site-serve` and open <http://localhost:3000/openndx-core/>. It reloads when you change a page, but reads `docs/README.md` only at startup, so restart it after you change the index. Search works only in a full build: run `make docs-site`, then `pnpm serve` in `website/`, and open the same address.
+To preview your changes, run `make docs-site-serve` and open <http://localhost:3000/openndx-core/>. Once a release has docs, that address shows the release, and your changes are the `main (unreleased)` version, at <http://localhost:3000/openndx-core/next/>. The server reloads when you change a page, but reads `docs/README.md` only at startup, so restart it after you change the index. Search works only in a full build: run `make docs-site`, then `pnpm serve` in `website/`, and open the same address.
 
 ## Making Changes
 

@@ -63,6 +63,22 @@ describe('parseDocsIndex', () => {
     assert.equal(cli.kind === 'row' && cli.cells.length, 2, 'a cell without a link (n/a) is skipped');
   });
 
+  it('resolves a reference-style link from its definition', () => {
+    const [section] = parseDocsIndex(`## Get started
+
+- [Walkthrough][walk]: run the platform on one machine.
+- [Sample providers]
+- [Nowhere][missing]
+
+[walk]: ../dev/WALKTHROUGH.md
+[sample providers]: ../dev/README.md#sample-people
+`);
+    assert.deepEqual(section.entries, [
+      {kind: 'link', link: {label: 'Walkthrough', target: 'dev/WALKTHROUGH.md', hash: ''}},
+      {kind: 'link', link: {label: 'Sample providers', target: 'dev/README.md', hash: 'sample-people'}},
+    ]);
+  });
+
   it('keeps an absolute URL as it is', () => {
     const last = sections[1].entries.at(-1);
     assert.deepEqual(last, {kind: 'link', link: {label: 'Discussions', target: 'https://github.com/openndx/openndx-core/discussions', hash: ''}});
