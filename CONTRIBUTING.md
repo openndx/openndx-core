@@ -311,7 +311,7 @@ The integration tests run when a pull request changes the Orchestration Engine, 
 
 The Docs CI workflow runs `make mdlint`, `make linkcheck` and `make prose` when a pull request changes a Markdown file or a docs check setting. The prose check lists Vale's findings without failing; add a word it doesn't know to [`.github/styles/config/vocabularies/OpenNDX/accept.txt`](.github/styles/config/vocabularies/OpenNDX/accept.txt).
 
-A TruffleHog secret scan and the [license header check](#license-headers) run on every pull request, and CodeRabbit, an automated reviewer, also comments on pull requests.
+A TruffleHog secret scan and the [license header check](#license-headers) run on every pull request, and CodeRabbit, an automated reviewer, also comments on pull requests, with its settings in [`.coderabbit.yaml`](.coderabbit.yaml).
 
 The PR Labels workflow labels each pull request from its title and author, then fails the **Release notes label** check until the pull request has a [release-notes label](#release-notes-labels).
 
