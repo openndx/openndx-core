@@ -71,7 +71,7 @@ make up OTEL=1   # the same, plus a local OpenObserve to view audit records
 make down        # stop it
 ```
 
-This is the default for trying the platform; the [end-to-end walkthrough](dev/WALKTHROUGH.md) uses it. A bare `docker compose up --build`, as in the [README](README.md), starts the same stack without the [mock providers](dev/README.md).
+This is the default for trying the platform, and the [end-to-end walkthrough](dev/WALKTHROUGH.md) starts the same stack. A bare `docker compose up --build`, as in the [README](README.md), starts it without the [mock providers](dev/README.md).
 
 ### Dependencies in Docker, Services Native
 

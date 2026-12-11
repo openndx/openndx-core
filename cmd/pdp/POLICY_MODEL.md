@@ -33,7 +33,7 @@ A field that requires neither is public. Any authenticated application reads it 
 
 ## Access grants
 
-An access grant gives one application access to one field until it expires. A grant is either **plain** or a **consent bypass** grant. A field's allow-list is the set of applications that hold an `active` plain grant for it. The application is identified by its OIDC `client_id`.
+An access grant gives one application access to one field until it expires. A grant is either **plain** or a **consent bypass** grant. A field's allow-list is the set of applications that hold an `active` grant for it, plain or consent bypass. The application is identified by its OIDC `client_id`.
 
 | Property                 | Meaning                                                                                                            |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
@@ -57,7 +57,7 @@ Deleting a field's policy deletes its grants. An expired grant stays `active`: t
 
 ### Consent bypass
 
-A consent bypass grant lets one application, such as a legally authorized police system, read a field that requires the owner's consent without asking. It also counts as the application's allow-list entry for the field.
+A consent bypass grant lets one application, such as a legally authorized police system, read a field that requires the owner's consent without asking.
 
 - **Grant.** `POST /api/v1/policy/grants` with `consentBypass: true` and a non-empty `legalBasis` creates an active bypass grant per field, or renews the application's existing one with the new expiry and legal basis. A field that doesn't require consent fails the request with HTTP 400, and nothing is written. A `legalBasis` without `consentBypass` is rejected too.
 - **Kinds stay apart.** Plain and bypass grants are renewed separately, so re-granting an application's plain access never creates or extends a bypass.

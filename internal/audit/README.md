@@ -21,7 +21,7 @@ No record holds the query text or the values in a provider's `data`.
 
 ### Portal Backend
 
-PB writes one `MANAGEMENT_EVENT` record for each `POST`, `PUT`, `PATCH` or `DELETE` request that reaches its service call, whether the call succeeds or fails:
+PB writes one `MANAGEMENT_EVENT` record for each `POST`, `PUT`, `PATCH` or `DELETE` request that reaches its service call, whether the call succeeds or fails. A consent bypass grant request that succeeds writes one record for each grant it creates. Each record has:
 
 - **`action`:** `CREATE` for `POST`, `UPDATE` for `PUT` and `PATCH`, and `DELETE` for `DELETE`. Revoking a consent bypass grant is a `POST`, so it is recorded as `CREATE`.
 - **Actor:** the token's `sub`, with the actor type described in [AUTHORIZATION.md](../../cmd/pb/AUTHORIZATION.md#audit).
