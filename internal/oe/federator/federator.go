@@ -53,7 +53,6 @@ func createErrorResponseWithCode(message string, code string) graphql.Response {
 // FederateQuery takes a raw GraphQL query, splits it into sub-queries for each service,
 // sends them to the respective providers, and merges the responses.
 func (f *Federator) FederateQuery(ctx context.Context, request graphql.Request, consumerInfo *auth.ConsumerAssertion) graphql.Response {
-	// Give the request a trace ID, unless its context already carries one.
 	traceID := monitoring.GetTraceIDFromContext(ctx)
 	if traceID == "" {
 		traceID = uuid.New().String()

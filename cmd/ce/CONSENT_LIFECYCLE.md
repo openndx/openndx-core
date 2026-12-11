@@ -27,7 +27,7 @@ stateDiagram-v2
 | Same fields                              | The existing consent is returned unchanged.                                                                                                                                          |
 | Different fields                         | The existing consent is set to `revoked` (with `updatedBy` = `System: revoked due to new consent with different fields`) and a new `pending` consent is created, in one transaction. |
 
-Two field lists are the same only if they match entry by entry, in order, on `fieldName`, `schemaId`, `displayName`, `description` and `owner`. The same fields in a different order count as different fields.
+Two field lists are the same only if they list the same fields in the same order. Fields match on `fieldName`, `schemaId`, `displayName`, `description` and `owner`.
 
 A partial unique index on `(owner_id, app_id)` for `pending` and `approved` rows enforces the one-active-consent rule in the database.
 

@@ -711,7 +711,7 @@ paths:
       summary: Update application policy
       description: |
         Replaces the application's selected fields, and grants it access to
-        each of them in the PDP for `grantDuration` (`30d` if left out),
+        each of them in the PDP for `grantDuration` (default `30d`),
         renewing the grants it already holds. A field left out keeps its PDP
         grant until the grant expires or is revoked with
         `DELETE /api/v1/schemas/{schemaId}/field-policies/{id}/allowlist/{applicationId}`.
@@ -1746,11 +1746,11 @@ components:
         error:
           type: string
           description: |
-            Error message. When the token or scope check fails, a code such as
-            `unauthorized` or `forbidden`, with the message in `message`.
+            Error message, or a code such as `unauthorized` or `forbidden` when
+            the token or scope check fails.
         message:
           type: string
-          description: Error message, sent when the token or scope check fails.
+          description: Error message, sent with a code in `error`.
 
   responses:
     BadRequest:
